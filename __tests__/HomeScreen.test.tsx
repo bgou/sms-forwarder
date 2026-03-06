@@ -57,7 +57,7 @@ describe('HomeScreen', () => {
     expect(mockNavigate).toHaveBeenCalled();
   });
 
-  it('calls startService when toggle button is pressed', async () => {
+  it('calls startService and scheduleHeartbeat when toggle button is pressed', async () => {
     const {getByTestId} = render(
       <HomeScreen onNavigateToSettings={mockNavigate} />,
     );
@@ -66,6 +66,21 @@ describe('HomeScreen', () => {
     });
     await waitFor(() => {
       expect(SmsForwarder.startService).toHaveBeenCalled();
+      expect(SmsForwarder.scheduleHeartbeat).toHaveBeenCalled();
+    });
+  });
+
+  it('calls stopService and cancelHeartbeat when stopping', async () => {
+    useAppStore.setState({isRunning: true});
+    const {getByTestId} = render(
+      <HomeScreen onNavigateToSettings={mockNavigate} />,
+    );
+    await act(async () => {
+      fireEvent.press(getByTestId('toggle-button'));
+    });
+    await waitFor(() => {
+      expect(SmsForwarder.stopService).toHaveBeenCalled();
+      expect(SmsForwarder.cancelHeartbeat).toHaveBeenCalled();
     });
   });
 

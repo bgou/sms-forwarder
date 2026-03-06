@@ -85,9 +85,11 @@ export function HomeScreen({onNavigateToSettings}: HomeScreenProps) {
     try {
       if (isRunning) {
         await SmsForwarder.stopService();
+        await SmsForwarder.cancelHeartbeat();
         setIsRunning(false);
       } else {
         await SmsForwarder.startService();
+        await SmsForwarder.scheduleHeartbeat();
         setIsRunning(true);
       }
     } catch (_e) {

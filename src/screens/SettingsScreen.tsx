@@ -65,6 +65,11 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
         heartbeatIntervalHours: heartbeatInterval,
       };
       await SmsForwarder.saveConfig(newConfig);
+      // Reschedule heartbeat with new interval if service is running
+      const running = await SmsForwarder.isServiceRunning();
+      if (running) {
+        await SmsForwarder.scheduleHeartbeat();
+      }
       const updated = await SmsForwarder.getConfig();
       setConfig(updated);
       Alert.alert('Saved', 'Configuration saved successfully.');

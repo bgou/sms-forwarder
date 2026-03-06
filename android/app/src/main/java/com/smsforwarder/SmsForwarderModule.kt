@@ -22,6 +22,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.Constraints
+import androidx.work.NetworkType
 
 class SmsForwarderModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
@@ -225,6 +231,46 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
     fun isBatteryOptimizationDisabled(promise: Promise) {
         val pm = reactApplicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
         promise.resolve(pm.isIgnoringBatteryOptimizations(reactApplicationContext.packageName))
+    }
+
+    @ReactMethod
+    fun scheduleHeartbeat(promise: Promise) {
+        try {
+            val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
+            val intervalHours = prefs.getInt("heartbeat_interval_hours", 6).toLong()
+
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+
+            val heartbeatRequest = PeriodicWorkRequestBuilder<HeartbeatWorker>(
+                intervalHours, TimeUnit.HOURS
+            )
+                .setConstraints(constraints)
+                .build()
+
+            WorkManager.getInstance(reactApplicationContext)
+                .enqueueUniquePeriodicWork(
+                    "heartbeat",
+                    ExistingPeriodicWorkPolicy.UPDATE,
+                    heartbeatRequest
+                )
+
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("HEARTBEAT_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun cancelHeartbeat(promise: Promise) {
+        try {
+            WorkManager.getInstance(reactApplicationContext)
+                .cancelUniqueWork("heartbeat")
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("HEARTBEAT_ERROR", e.message)
+        }
     }
 
     @ReactMethod

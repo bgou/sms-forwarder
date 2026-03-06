@@ -116,4 +116,7 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // WorkManager for periodic heartbeat scheduling
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
 }

@@ -39,6 +39,10 @@ export const SmsForwarder = {
 
   sendTestEmail: (): Promise<boolean> => SmsForwarderModule.sendTestEmail(),
   sendHeartbeat: (): Promise<boolean> => SmsForwarderModule.sendHeartbeat(),
+  scheduleHeartbeat: (): Promise<boolean> =>
+    SmsForwarderModule.scheduleHeartbeat(),
+  cancelHeartbeat: (): Promise<boolean> =>
+    SmsForwarderModule.cancelHeartbeat(),
   getLastHeartbeat: (): Promise<string | null> =>
     SmsForwarderModule.getLastHeartbeat(),
 
