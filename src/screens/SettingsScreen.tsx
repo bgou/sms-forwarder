@@ -29,6 +29,9 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [batteryOptDisabled, setBatteryOptDisabled] = useState(false);
+  const [filterMode, setFilterMode] = useState<'all' | 'whitelist' | 'blacklist'>('all');
+  const [filterListText, setFilterListText] = useState('');
+  const [isFilterSaving, setIsFilterSaving] = useState(false);
 
   useEffect(() => {
     if (config) {
@@ -39,6 +42,8 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
       setHeartbeatInterval(config.heartbeatIntervalHours);
     }
     SmsForwarder.isBatteryOptimizationDisabled().then(setBatteryOptDisabled);
+    SmsForwarder.getFilterMode().then(mode => setFilterMode(mode as any));
+    SmsForwarder.getFilterList().then(list => setFilterListText(list.join('\n')));
   }, [config]);
 
   const handleSave = useCallback(async () => {
@@ -86,6 +91,23 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
     heartbeatInterval,
     setConfig,
   ]);
+
+  const handleSaveFilters = useCallback(async () => {
+    setIsFilterSaving(true);
+    try {
+      await SmsForwarder.setFilterMode(filterMode);
+      const numbers = filterListText
+        .split('\n')
+        .map(n => n.trim())
+        .filter(n => n.length > 0);
+      await SmsForwarder.setFilterList(numbers);
+      Alert.alert('Saved', 'Filter settings saved.');
+    } catch (_e) {
+      Alert.alert('Error', 'Failed to save filter settings.');
+    } finally {
+      setIsFilterSaving(false);
+    }
+  }, [filterMode, filterListText]);
 
   const handleTestEmail = useCallback(async () => {
     setIsTesting(true);
@@ -202,6 +224,56 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
         </Text>
       </TouchableOpacity>
 
+      <Text style={styles.sectionTitle}>SMS Filters</Text>
+      <View style={styles.heartbeatRow}>
+        {(['all', 'whitelist', 'blacklist'] as const).map(mode => (
+          <TouchableOpacity
+            key={mode}
+            style={[
+              styles.heartbeatOption,
+              filterMode === mode && styles.heartbeatSelected,
+            ]}
+            onPress={() => setFilterMode(mode)}
+            testID={`filter-${mode}`}>
+            <Text
+              style={[
+                styles.heartbeatText,
+                filterMode === mode && styles.heartbeatTextSelected,
+              ]}>
+              {mode === 'all' ? 'All' : mode === 'whitelist' ? 'Allow' : 'Block'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {filterMode !== 'all' && (
+        <>
+          <Text style={styles.label}>
+            Phone numbers (one per line)
+          </Text>
+          <TextInput
+            style={[styles.input, styles.multilineInput]}
+            value={filterListText}
+            onChangeText={setFilterListText}
+            placeholder={'+15550100\n+15559999'}
+            placeholderTextColor="#555"
+            multiline
+            numberOfLines={4}
+            testID="filter-list-input"
+          />
+        </>
+      )}
+
+      <TouchableOpacity
+        style={[styles.button, styles.saveButton]}
+        onPress={handleSaveFilters}
+        disabled={isFilterSaving}
+        testID="save-filters-button">
+        <Text style={styles.buttonText}>
+          {isFilterSaving ? 'Saving...' : 'Save Filters'}
+        </Text>
+      </TouchableOpacity>
+
       <Text style={styles.sectionTitle}>Battery Optimization</Text>
       {batteryOptDisabled ? (
         <Text style={styles.batteryGood}>
@@ -278,6 +350,10 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 1,
     borderColor: '#2a2a2a',
+  },
+  multilineInput: {
+    height: 100,
+    textAlignVertical: 'top',
   },
   heartbeatRow: {
     flexDirection: 'row',

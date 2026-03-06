@@ -24,6 +24,10 @@ jest.mock('../src/native/SmsForwarderModule', () => {
     getLastHeartbeat: jest.fn().mockResolvedValue(null),
     getBatteryLevel: jest.fn().mockResolvedValue(85),
     isBatteryOptimizationDisabled: jest.fn().mockResolvedValue(false),
+    setFilterMode: jest.fn().mockResolvedValue(true),
+    getFilterMode: jest.fn().mockResolvedValue('all'),
+    setFilterList: jest.fn().mockResolvedValue(true),
+    getFilterList: jest.fn().mockResolvedValue([]),
     requestDisableBatteryOptimization: jest.fn(),
   };
 

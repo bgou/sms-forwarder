@@ -274,6 +274,40 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun setFilterMode(mode: String, promise: Promise) {
+        try {
+            val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
+            prefs.edit().putString("filter_mode", mode).apply()
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("FILTER_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun getFilterMode(promise: Promise) {
+        val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
+        promise.resolve(prefs.getString("filter_mode", "all"))
+    }
+
+    @ReactMethod
+    fun setFilterList(listJson: String, promise: Promise) {
+        try {
+            val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
+            prefs.edit().putString("filter_list", listJson).apply()
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("FILTER_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun getFilterList(promise: Promise) {
+        val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
+        promise.resolve(prefs.getString("filter_list", "[]"))
+    }
+
+    @ReactMethod
     fun requestDisableBatteryOptimization() {
         val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
             data = Uri.parse("package:${reactApplicationContext.packageName}")

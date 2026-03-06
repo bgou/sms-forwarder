@@ -46,6 +46,14 @@ export const SmsForwarder = {
   getLastHeartbeat: (): Promise<string | null> =>
     SmsForwarderModule.getLastHeartbeat(),
 
+  setFilterMode: (mode: 'all' | 'whitelist' | 'blacklist'): Promise<boolean> =>
+    SmsForwarderModule.setFilterMode(mode),
+  getFilterMode: (): Promise<string> => SmsForwarderModule.getFilterMode(),
+  setFilterList: (numbers: string[]): Promise<boolean> =>
+    SmsForwarderModule.setFilterList(JSON.stringify(numbers)),
+  getFilterList: (): Promise<string[]> =>
+    SmsForwarderModule.getFilterList().then((json: string) => JSON.parse(json)),
+
   getBatteryLevel: (): Promise<number> => SmsForwarderModule.getBatteryLevel(),
   isBatteryOptimizationDisabled: (): Promise<boolean> =>
     SmsForwarderModule.isBatteryOptimizationDisabled(),

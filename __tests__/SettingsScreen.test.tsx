@@ -69,4 +69,40 @@ describe('SettingsScreen', () => {
       expect(getByText(/Never sleeping apps/)).toBeTruthy();
     });
   });
+
+  it('renders filter mode options', async () => {
+    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    await waitFor(() => {
+      expect(getByTestId('filter-all')).toBeTruthy();
+      expect(getByTestId('filter-whitelist')).toBeTruthy();
+      expect(getByTestId('filter-blacklist')).toBeTruthy();
+    });
+  });
+
+  it('renders save filters button', async () => {
+    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    await waitFor(() => {
+      expect(getByTestId('save-filters-button')).toBeTruthy();
+    });
+  });
+
+  it('shows filter list input when whitelist mode is selected', async () => {
+    const {getByTestId, queryByTestId} = render(
+      <SettingsScreen onBack={mockBack} />,
+    );
+
+    // Initially in "all" mode — no filter list input
+    await waitFor(() => {
+      expect(queryByTestId('filter-list-input')).toBeNull();
+    });
+
+    // Switch to whitelist
+    await act(async () => {
+      fireEvent.press(getByTestId('filter-whitelist'));
+    });
+
+    await waitFor(() => {
+      expect(getByTestId('filter-list-input')).toBeTruthy();
+    });
+  });
 });
