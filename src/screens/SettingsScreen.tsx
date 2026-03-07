@@ -121,6 +121,22 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
     }
   }, []);
 
+  const [isSimulating, setIsSimulating] = useState(false);
+  const handleSimulateSms = useCallback(async () => {
+    setIsSimulating(true);
+    try {
+      await SmsForwarder.simulateIncomingSms(
+        '+15550199',
+        'Test SMS — simulated at ' + new Date().toLocaleTimeString(),
+      );
+      Alert.alert('Queued', 'Fake SMS queued. It will be forwarded shortly.');
+    } catch (e: any) {
+      Alert.alert('Failed', e?.message || 'Could not simulate SMS.');
+    } finally {
+      setIsSimulating(false);
+    }
+  }, []);
+
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
@@ -221,6 +237,16 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
         testID="test-email-button">
         <Text style={styles.buttonText}>
           {isTesting ? 'Sending...' : 'Send Test Email'}
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.button, styles.testButton]}
+        onPress={handleSimulateSms}
+        disabled={isSimulating}
+        testID="simulate-sms-button">
+        <Text style={styles.buttonText}>
+          {isSimulating ? 'Queuing...' : 'Simulate Incoming SMS'}
         </Text>
       </TouchableOpacity>
 

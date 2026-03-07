@@ -37,6 +37,10 @@ export const SmsForwarder = {
     SmsForwarderModule.getDeliveryLog(),
   getPendingCount: (): Promise<number> => SmsForwarderModule.getPendingCount(),
 
+  simulateIncomingSms: (
+    sender: string,
+    body: string,
+  ): Promise<boolean> => SmsForwarderModule.simulateIncomingSms(sender, body),
   sendTestEmail: (): Promise<boolean> => SmsForwarderModule.sendTestEmail(),
   sendHeartbeat: (): Promise<boolean> => SmsForwarderModule.sendHeartbeat(),
   scheduleHeartbeat: (): Promise<boolean> =>

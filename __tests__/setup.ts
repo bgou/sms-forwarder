@@ -17,6 +17,7 @@ jest.mock('../src/native/SmsForwarderModule', () => {
     }),
     getDeliveryLog: jest.fn().mockResolvedValue([]),
     getPendingCount: jest.fn().mockResolvedValue(0),
+    simulateIncomingSms: jest.fn().mockResolvedValue(true),
     sendTestEmail: jest.fn().mockResolvedValue(true),
     sendHeartbeat: jest.fn().mockResolvedValue(true),
     scheduleHeartbeat: jest.fn().mockResolvedValue(true),

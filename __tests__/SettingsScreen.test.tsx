@@ -86,6 +86,25 @@ describe('SettingsScreen', () => {
     });
   });
 
+  it('renders simulate SMS button', async () => {
+    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    await waitFor(() => {
+      expect(getByTestId('simulate-sms-button')).toBeTruthy();
+    });
+  });
+
+  it('calls simulateIncomingSms when simulate button is pressed', async () => {
+    const {SmsForwarder} = require('../src/native/SmsForwarderModule');
+    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    await act(async () => {
+      fireEvent.press(getByTestId('simulate-sms-button'));
+    });
+    expect(SmsForwarder.simulateIncomingSms).toHaveBeenCalledWith(
+      '+15550199',
+      expect.stringContaining('Test SMS'),
+    );
+  });
+
   it('shows filter list input when whitelist mode is selected', async () => {
     const {getByTestId, queryByTestId} = render(
       <SettingsScreen onBack={mockBack} />,

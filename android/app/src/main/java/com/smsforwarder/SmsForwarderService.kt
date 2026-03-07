@@ -1,5 +1,6 @@
 package com.smsforwarder
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,9 +8,10 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,9 +26,11 @@ import java.util.concurrent.Executors
 class SmsForwarderService : Service() {
 
     companion object {
+        private const val TAG = "SmsForwarderService"
         const val CHANNEL_ID = "sms_forwarder_channel"
         const val NOTIFICATION_ID = 1
-        private const val PROCESS_INTERVAL_MS = 10_000L // Check queue every 10 seconds
+        private const val PROCESS_INTERVAL_MS = 10_000L
+        private const val ACTION_PROCESS_QUEUE = "com.smsforwarder.PROCESS_QUEUE"
 
         fun start(context: Context) {
             val intent = Intent(context, SmsForwarderService::class.java)
@@ -40,21 +44,27 @@ class SmsForwarderService : Service() {
     }
 
     private val executor = Executors.newSingleThreadExecutor()
-    private val handler = Handler(Looper.getMainLooper())
     private var isRunning = false
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
+        Log.d(TAG, "onCreate")
         createNotificationChannel()
+        acquireWakeLock()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Log.d(TAG, "onStartCommand, action=${intent?.action}")
         startForeground(NOTIFICATION_ID, buildNotification("SMS Forwarder is active"))
 
         if (!isRunning) {
             isRunning = true
-            scheduleQueueProcessing()
+            scheduleAlarm()
         }
+
+        // Always process queue immediately when started (e.g. from SmsReceiver)
+        executor.execute { processQueue() }
 
         return START_STICKY
     }
@@ -62,19 +72,57 @@ class SmsForwarderService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        Log.d(TAG, "onDestroy")
         isRunning = false
-        handler.removeCallbacksAndMessages(null)
+        cancelAlarm()
+        releaseWakeLock()
         executor.shutdownNow()
         super.onDestroy()
     }
 
-    private fun scheduleQueueProcessing() {
-        handler.postDelayed({
-            if (isRunning) {
-                executor.execute { processQueue() }
-                scheduleQueueProcessing()
-            }
-        }, PROCESS_INTERVAL_MS)
+    private fun acquireWakeLock() {
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SmsForwarder::ServiceLock").apply {
+            acquire()
+        }
+        Log.d(TAG, "WakeLock acquired")
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let {
+            if (it.isHeld) it.release()
+        }
+        wakeLock = null
+        Log.d(TAG, "WakeLock released")
+    }
+
+    private fun scheduleAlarm() {
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+        val intent = Intent(this, SmsForwarderService::class.java).apply {
+            action = ACTION_PROCESS_QUEUE
+        }
+        val pendingIntent = PendingIntent.getForegroundService(
+            this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.setRepeating(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime() + PROCESS_INTERVAL_MS,
+            PROCESS_INTERVAL_MS,
+            pendingIntent
+        )
+        Log.d(TAG, "Alarm scheduled every ${PROCESS_INTERVAL_MS}ms")
+    }
+
+    private fun cancelAlarm() {
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+        val intent = Intent(this, SmsForwarderService::class.java).apply {
+            action = ACTION_PROCESS_QUEUE
+        }
+        val pendingIntent = PendingIntent.getForegroundService(
+            this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(pendingIntent)
+        Log.d(TAG, "Alarm cancelled")
     }
 
     private fun processQueue() {
@@ -85,30 +133,38 @@ class SmsForwarderService : Service() {
             val queue = JSONArray(queueJson)
             if (queue.length() == 0) return
 
+            Log.d(TAG, "Processing queue: ${queue.length()} message(s)")
+
             val configPrefs = getSharedPreferences("app_config", MODE_PRIVATE)
             val apiKey = configPrefs.getString("sendgrid_api_key", null)
             val toEmail = configPrefs.getString("to_email", null)
             val fromEmail = configPrefs.getString("from_email", null)
             val deviceName = configPrefs.getString("device_name", "My Phone")
 
-            if (apiKey.isNullOrEmpty() || toEmail.isNullOrEmpty() || fromEmail.isNullOrEmpty()) return
+            if (apiKey.isNullOrEmpty() || toEmail.isNullOrEmpty() || fromEmail.isNullOrEmpty()) {
+                Log.w(TAG, "Config missing: apiKey=${!apiKey.isNullOrEmpty()}, to=${!toEmail.isNullOrEmpty()}, from=${!fromEmail.isNullOrEmpty()}")
+                return
+            }
 
             val failedQueue = JSONArray()
 
             for (i in 0 until queue.length()) {
                 val msg = queue.getJSONObject(i)
+                val sender = msg.getString("sender")
+                Log.d(TAG, "Sending email for SMS from $sender")
                 val success = sendEmail(
                     apiKey = apiKey,
                     fromEmail = fromEmail,
                     toEmail = toEmail,
-                    subject = "SMS from ${msg.getString("sender")}",
+                    subject = "SMS from $sender",
                     body = buildEmailBody(msg, deviceName ?: "My Phone")
                 )
 
                 if (success) {
-                    // Log successful delivery
+                    Log.d(TAG, "Email sent for $sender")
                     logDelivery(msg, "sent")
                 } else {
+                    Log.e(TAG, "Email failed for $sender")
                     failedQueue.put(msg)
                     logDelivery(msg, "failed")
                 }
@@ -121,7 +177,7 @@ class SmsForwarderService : Service() {
                 else "SMS Forwarder is active"
             )
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "processQueue error", e)
         }
     }
 
@@ -143,8 +199,8 @@ class SmsForwarderService : Service() {
             val url = URL("https://api.sendgrid.com/v3/mail/send")
             val conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
-            conn.setRequestProperty("Authorization", "Bearer $apiKey")
-            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             conn.doOutput = true
             conn.connectTimeout = 15_000
             conn.readTimeout = 15_000
@@ -161,7 +217,7 @@ class SmsForwarderService : Service() {
                 }))
             }
 
-            OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
+            conn.outputStream.write(payload.toString().toByteArray(Charsets.UTF_8))
             val responseCode = conn.responseCode
             conn.disconnect()
 

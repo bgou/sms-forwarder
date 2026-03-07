@@ -72,7 +72,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
             val editor = prefs.edit()
 
-            if (config.hasKey("sendgridApiKey")) editor.putString("sendgrid_api_key", config.getString("sendgridApiKey"))
+            if (config.hasKey("sendgridApiKey")) editor.putString("sendgrid_api_key", config.getString("sendgridApiKey")?.trim())
             if (config.hasKey("toEmail")) editor.putString("to_email", config.getString("toEmail"))
             if (config.hasKey("fromEmail")) editor.putString("from_email", config.getString("fromEmail"))
             if (config.hasKey("deviceName")) editor.putString("device_name", config.getString("deviceName"))
@@ -135,6 +135,22 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             promise.resolve(queue.length())
         } catch (e: Exception) {
             promise.reject("QUEUE_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun simulateIncomingSms(sender: String, body: String, promise: Promise) {
+        try {
+            val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+            val prefs = reactApplicationContext.getSharedPreferences("sms_queue", Context.MODE_PRIVATE)
+            val queueJson = prefs.getString("pending", "[]")
+            val entry = """{"sender":"${sender.replace("\"", "\\\"")}","body":"${body.replace("\"", "\\\"").replace("\n", "\\n")}","timestamp":"$timestamp"}"""
+            val updatedQueue = if (queueJson == "[]") "[$entry]" else "${queueJson!!.dropLast(1)},$entry]"
+            prefs.edit().putString("pending", updatedQueue).commit()
+            SmsForwarderService.start(reactApplicationContext)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("SIMULATE_ERROR", e.message)
         }
     }
 
@@ -321,8 +337,8 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             val url = URL("https://api.sendgrid.com/v3/mail/send")
             val conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
-            conn.setRequestProperty("Authorization", "Bearer $apiKey")
-            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             conn.doOutput = true
             conn.connectTimeout = 15_000
             conn.readTimeout = 15_000
@@ -339,7 +355,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
                 }))
             }
 
-            OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
+            conn.outputStream.write(payload.toString().toByteArray(Charsets.UTF_8))
             val responseCode = conn.responseCode
             conn.disconnect()
             responseCode in 200..299

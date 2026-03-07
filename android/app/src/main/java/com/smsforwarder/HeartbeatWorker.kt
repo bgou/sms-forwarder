@@ -62,8 +62,8 @@ class HeartbeatWorker(
             val url = URL("https://api.sendgrid.com/v3/mail/send")
             val conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
-            conn.setRequestProperty("Authorization", "Bearer $apiKey")
-            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             conn.doOutput = true
             conn.connectTimeout = 15_000
             conn.readTimeout = 15_000
@@ -80,7 +80,7 @@ class HeartbeatWorker(
                 }))
             }
 
-            OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
+            conn.outputStream.write(payload.toString().toByteArray(Charsets.UTF_8))
             val responseCode = conn.responseCode
             conn.disconnect()
             responseCode in 200..299
