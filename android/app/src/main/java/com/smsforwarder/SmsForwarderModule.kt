@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import com.facebook.react.bridge.Arguments
@@ -60,6 +61,45 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
     fun isServiceRunning(promise: Promise) {
         val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
         promise.resolve(prefs.getBoolean("forwarding_enabled", false))
+    }
+
+    @ReactMethod
+    fun getDynamicColors(promise: Promise) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            promise.resolve(null)
+            return
+        }
+        try {
+            val ctx = reactApplicationContext
+            val map = Arguments.createMap()
+            fun put(key: String, resId: Int) {
+                val color = ctx.getColor(resId)
+                map.putString(key, String.format("#%06X", 0xFFFFFF and color))
+            }
+            // MD3 dark-theme mapping per Material 3 dynamic-color spec.
+            put("primary", android.R.color.system_accent1_200)
+            put("onPrimary", android.R.color.system_accent1_800)
+            put("primaryContainer", android.R.color.system_accent1_700)
+            put("onPrimaryContainer", android.R.color.system_accent1_100)
+            put("secondary", android.R.color.system_accent2_200)
+            put("onSecondary", android.R.color.system_accent2_800)
+            put("secondaryContainer", android.R.color.system_accent2_700)
+            put("onSecondaryContainer", android.R.color.system_accent2_100)
+            put("tertiary", android.R.color.system_accent3_200)
+            put("onTertiary", android.R.color.system_accent3_800)
+            put("tertiaryContainer", android.R.color.system_accent3_700)
+            put("onTertiaryContainer", android.R.color.system_accent3_100)
+            put("background", android.R.color.system_neutral1_900)
+            put("onBackground", android.R.color.system_neutral1_100)
+            put("surface", android.R.color.system_neutral1_900)
+            put("onSurface", android.R.color.system_neutral1_100)
+            put("surfaceVariant", android.R.color.system_neutral2_700)
+            put("onSurfaceVariant", android.R.color.system_neutral2_200)
+            put("outline", android.R.color.system_neutral2_400)
+            promise.resolve(map)
+        } catch (e: Exception) {
+            promise.reject("DYNAMIC_COLOR_ERROR", e.message)
+        }
     }
 
     @ReactMethod

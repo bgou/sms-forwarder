@@ -1,13 +1,16 @@
 import React from 'react';
-import {render, fireEvent, waitFor, act} from '@testing-library/react-native';
+import {fireEvent, waitFor, act} from '@testing-library/react-native';
 import {SettingsScreen} from '../src/screens/SettingsScreen';
 import {useAppStore} from '../src/store/useAppStore';
+import {renderScreen, makeMockNav, makeMockRoute} from './test-utils';
 
 describe('SettingsScreen', () => {
-  const mockBack = jest.fn();
+  let navigation: ReturnType<typeof makeMockNav>;
+  const route = makeMockRoute('Settings');
 
   beforeEach(() => {
     jest.clearAllMocks();
+    navigation = makeMockNav();
     useAppStore.setState({
       config: {
         brevoApiKey: 'xkeysib-test',
@@ -21,22 +24,28 @@ describe('SettingsScreen', () => {
   });
 
   it('renders the settings title', async () => {
-    const {getByText} = render(<SettingsScreen onBack={mockBack} />);
+    const {getByText} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
     await waitFor(() => {
       expect(getByText('Settings')).toBeTruthy();
     });
   });
 
   it('navigates back when back button is pressed', async () => {
-    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    const {getByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
     await act(async () => {
       fireEvent.press(getByTestId('back-button'));
     });
-    expect(mockBack).toHaveBeenCalled();
+    expect(navigation.goBack).toHaveBeenCalled();
   });
 
   it('renders all input fields', async () => {
-    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    const {getByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
     await waitFor(() => {
       expect(getByTestId('brevo-input')).toBeTruthy();
       expect(getByTestId('to-email-input')).toBeTruthy();
@@ -46,7 +55,9 @@ describe('SettingsScreen', () => {
   });
 
   it('renders heartbeat interval options', async () => {
-    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    const {getByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
     await waitFor(() => {
       expect(getByTestId('heartbeat-1h')).toBeTruthy();
       expect(getByTestId('heartbeat-6h')).toBeTruthy();
@@ -56,7 +67,9 @@ describe('SettingsScreen', () => {
   });
 
   it('renders save and test email buttons', async () => {
-    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    const {getByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
     await waitFor(() => {
       expect(getByTestId('save-button')).toBeTruthy();
       expect(getByTestId('test-email-button')).toBeTruthy();
@@ -64,14 +77,18 @@ describe('SettingsScreen', () => {
   });
 
   it('shows Samsung-specific hint', async () => {
-    const {getByText} = render(<SettingsScreen onBack={mockBack} />);
+    const {getByText} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
     await waitFor(() => {
       expect(getByText(/Never sleeping apps/)).toBeTruthy();
     });
   });
 
   it('renders filter mode options', async () => {
-    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    const {getByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
     await waitFor(() => {
       expect(getByTestId('filter-all')).toBeTruthy();
       expect(getByTestId('filter-whitelist')).toBeTruthy();
@@ -80,14 +97,18 @@ describe('SettingsScreen', () => {
   });
 
   it('renders save filters button', async () => {
-    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    const {getByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
     await waitFor(() => {
       expect(getByTestId('save-filters-button')).toBeTruthy();
     });
   });
 
   it('renders simulate SMS button', async () => {
-    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    const {getByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
     await waitFor(() => {
       expect(getByTestId('simulate-sms-button')).toBeTruthy();
     });
@@ -95,7 +116,9 @@ describe('SettingsScreen', () => {
 
   it('calls simulateIncomingSms when simulate button is pressed', async () => {
     const {SmsForwarder} = require('../src/native/SmsForwarderModule');
-    const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
+    const {getByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
     await act(async () => {
       fireEvent.press(getByTestId('simulate-sms-button'));
     });
@@ -106,8 +129,8 @@ describe('SettingsScreen', () => {
   });
 
   it('shows filter list input when whitelist mode is selected', async () => {
-    const {getByTestId, queryByTestId} = render(
-      <SettingsScreen onBack={mockBack} />,
+    const {getByTestId, queryByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
     );
 
     // Initially in "all" mode — no filter list input

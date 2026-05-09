@@ -1,5 +1,6 @@
 import React from 'react';
-import {View, Text, StyleSheet} from 'react-native';
+import {View, StyleSheet} from 'react-native';
+import {Surface, Text, useTheme} from 'react-native-paper';
 import type {DeliveryLogEntry} from '../native/SmsForwarderModule';
 import {timeAgo, truncate} from '../utils/formatters';
 
@@ -8,21 +9,50 @@ interface LogItemProps {
 }
 
 export function LogItem({entry}: LogItemProps) {
+  const theme = useTheme();
   const isSent = entry.status === 'sent';
+  const accent = isSent ? theme.colors.primary : theme.colors.error;
+  const accentContainer = isSent
+    ? theme.colors.primaryContainer
+    : theme.colors.errorContainer;
 
   return (
-    <View style={styles.container} testID="log-item">
-      <Text style={[styles.statusIcon, isSent ? styles.sent : styles.failed]}>
-        {isSent ? 'OK' : '!!'}
-      </Text>
-      <View style={styles.content}>
-        <Text style={styles.sender}>{truncate(entry.sender, 20)}</Text>
-        <Text style={styles.time}>{timeAgo(entry.loggedAt)}</Text>
+    <Surface
+      mode="flat"
+      style={[
+        styles.container,
+        {backgroundColor: theme.colors.surfaceVariant},
+      ]}
+      testID="log-item">
+      <View
+        style={[
+          styles.iconCircle,
+          {backgroundColor: accentContainer},
+        ]}>
+        <Text
+          variant="labelLarge"
+          style={[styles.statusIcon, {color: accent}]}>
+          {isSent ? 'OK' : '!!'}
+        </Text>
       </View>
-      <Text style={[styles.statusText, isSent ? styles.sent : styles.failed]}>
+      <View style={styles.content}>
+        <Text
+          variant="bodyMedium"
+          style={[styles.sender, {color: theme.colors.onSurface}]}>
+          {truncate(entry.sender, 20)}
+        </Text>
+        <Text
+          variant="bodySmall"
+          style={{color: theme.colors.onSurfaceVariant}}>
+          {timeAgo(entry.loggedAt)}
+        </Text>
+      </View>
+      <Text
+        variant="labelMedium"
+        style={[styles.statusText, {color: accent}]}>
         {entry.status}
       </Text>
-    </View>
+    </Surface>
   );
 }
 
@@ -30,40 +60,29 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1a1a1a',
-    borderRadius: 10,
+    borderRadius: 14,
     padding: 12,
     marginBottom: 8,
   },
-  statusIcon: {
-    fontSize: 12,
-    fontWeight: '700',
+  iconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 12,
-    width: 20,
-    textAlign: 'center',
+  },
+  statusIcon: {
+    fontWeight: '700',
   },
   content: {
     flex: 1,
   },
   sender: {
-    color: '#fff',
-    fontSize: 14,
     fontWeight: '500',
   },
-  time: {
-    color: '#666',
-    fontSize: 12,
-    marginTop: 2,
-  },
   statusText: {
-    fontSize: 12,
-    fontWeight: '600',
     textTransform: 'uppercase',
-  },
-  sent: {
-    color: '#4ade80',
-  },
-  failed: {
-    color: '#f87171',
+    fontWeight: '600',
   },
 });

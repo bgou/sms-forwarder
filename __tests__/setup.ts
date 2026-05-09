@@ -1,11 +1,99 @@
 // Mock the native module
 jest.mock('react-native/Libraries/EventEmitter/NativeEventEmitter');
 
+// Reanimated 4's bundled mock pulls in the real worklets module which can't
+// initialize in jest. Manual minimal mock instead.
+jest.mock('react-native-reanimated', () => {
+  const View = require('react-native').View;
+  const noop = () => {};
+  const identity = (v: unknown) => v;
+  return {
+    __esModule: true,
+    default: {
+      View,
+      Image: View,
+      ScrollView: View,
+      FlatList: View,
+      Text: View,
+      createAnimatedComponent: (c: unknown) => c,
+      addWhitelistedNativeProps: noop,
+    },
+    View,
+    Image: View,
+    ScrollView: View,
+    FlatList: View,
+    Text: View,
+    useSharedValue: (v: unknown) => ({value: v}),
+    useDerivedValue: (fn: () => unknown) => ({value: fn()}),
+    useAnimatedRef: () => ({current: null}),
+    useAnimatedStyle: () => ({}),
+    useAnimatedScrollHandler: () => noop,
+    useAnimatedReaction: noop,
+    useAnimatedGestureHandler: () => ({}),
+    useFrameCallback: () => ({setActive: noop}),
+    runOnJS: identity,
+    runOnUI: identity,
+    withTiming: identity,
+    withSpring: identity,
+    withDelay: (_d: unknown, v: unknown) => v,
+    withDecay: identity,
+    withSequence: (...a: unknown[]) => a[0],
+    withRepeat: identity,
+    cancelAnimation: noop,
+    interpolate: () => 0,
+    interpolateColor: () => '#000',
+    Extrapolation: {CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity'},
+    Extrapolate: {CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity'},
+    Easing: {
+      linear: identity,
+      ease: identity,
+      bezier: () => identity,
+      in: identity,
+      out: identity,
+      inOut: identity,
+    },
+    Layout: {duration: () => ({})},
+    FadeIn: {duration: () => ({}), delay: () => ({})},
+    FadeOut: {duration: () => ({}), delay: () => ({})},
+  };
+});
+
+// @gorhom/bottom-sheet uses reanimated internals heavily; for unit tests we
+// only care that the provider renders and that calls to present/dismiss are
+// observable.
+jest.mock('@gorhom/bottom-sheet', () => {
+  const React = require('react');
+  const passthrough = ({children}: {children: React.ReactNode}) =>
+    React.createElement(React.Fragment, null, children);
+  return {
+    __esModule: true,
+    default: passthrough,
+    BottomSheet: passthrough,
+    BottomSheetModal: passthrough,
+    BottomSheetModalProvider: passthrough,
+    BottomSheetView: passthrough,
+    BottomSheetScrollView: passthrough,
+    BottomSheetBackdrop: passthrough,
+    useBottomSheetModal: () => ({
+      dismiss: jest.fn(),
+      dismissAll: jest.fn(),
+    }),
+  };
+});
+
+// Haptic feedback — no-op trigger in tests.
+jest.mock('react-native-haptic-feedback', () => ({
+  __esModule: true,
+  default: {trigger: jest.fn()},
+  trigger: jest.fn(),
+}));
+
 jest.mock('../src/native/SmsForwarderModule', () => {
   const mockModule = {
     startService: jest.fn().mockResolvedValue(true),
     stopService: jest.fn().mockResolvedValue(true),
     isServiceRunning: jest.fn().mockResolvedValue(false),
+    getDynamicColors: jest.fn().mockResolvedValue(null),
     saveConfig: jest.fn().mockResolvedValue(true),
     getConfig: jest.fn().mockResolvedValue({
       brevoApiKey: '',

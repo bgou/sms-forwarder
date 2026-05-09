@@ -1,10 +1,15 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect} from 'react';
 import {PermissionsAndroid, Platform, StatusBar} from 'react-native';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
-import {HomeScreen} from './src/screens/HomeScreen';
-import {SettingsScreen} from './src/screens/SettingsScreen';
-
-type Screen = 'home' | 'settings';
+import {PaperProvider} from 'react-native-paper';
+import {
+  NavigationContainer,
+  DarkTheme as NavDarkTheme,
+} from '@react-navigation/native';
+import {BottomSheetModalProvider} from '@gorhom/bottom-sheet';
+import {AppNavigator} from './src/navigation/AppNavigator';
+import {useDynamicTheme} from './src/theme/dynamicTheme';
 
 async function requestPermissions(): Promise<void> {
   if (Platform.OS !== 'android') {
@@ -23,20 +28,41 @@ async function requestPermissions(): Promise<void> {
 }
 
 export default function App(): React.JSX.Element {
-  const [screen, setScreen] = useState<Screen>('home');
+  const theme = useDynamicTheme();
 
   useEffect(() => {
     requestPermissions();
   }, []);
 
+  // Bridge Paper's MD3 colors into React Navigation's theme so the headers,
+  // background, and active-tint follow the dynamic palette.
+  const navTheme = {
+    ...NavDarkTheme,
+    colors: {
+      ...NavDarkTheme.colors,
+      background: theme.colors.background,
+      card: theme.colors.surface,
+      text: theme.colors.onSurface,
+      border: theme.colors.outline,
+      primary: theme.colors.primary,
+    },
+  };
+
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle="light-content" backgroundColor="#0f0f0f" />
-      {screen === 'settings' ? (
-        <SettingsScreen onBack={() => setScreen('home')} />
-      ) : (
-        <HomeScreen onNavigateToSettings={() => setScreen('settings')} />
-      )}
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{flex: 1}}>
+      <SafeAreaProvider>
+        <PaperProvider theme={theme}>
+          <NavigationContainer theme={navTheme}>
+            <BottomSheetModalProvider>
+              <StatusBar
+                barStyle="light-content"
+                backgroundColor={theme.colors.background}
+              />
+              <AppNavigator />
+            </BottomSheetModalProvider>
+          </NavigationContainer>
+        </PaperProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

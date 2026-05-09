@@ -1,23 +1,19 @@
 import React, {useCallback, useEffect} from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  FlatList,
-  RefreshControl,
-} from 'react-native';
+import {View, StyleSheet, FlatList, RefreshControl} from 'react-native';
+import {Appbar, Card, Text, Button, useTheme} from 'react-native-paper';
+import RNHapticFeedback from 'react-native-haptic-feedback';
+import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useAppStore} from '../store/useAppStore';
 import {SmsForwarder, SmsEventEmitter} from '../native/SmsForwarderModule';
 import {timeAgo, truncate} from '../utils/formatters';
 import {StatusBadge} from '../components/StatusBadge';
 import {LogItem} from '../components/LogItem';
+import type {RootStackParamList} from '../navigation/AppNavigator';
 
-interface HomeScreenProps {
-  onNavigateToSettings: () => void;
-}
+type HomeScreenProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
-export function HomeScreen({onNavigateToSettings}: HomeScreenProps) {
+export function HomeScreen({navigation}: HomeScreenProps) {
+  const theme = useTheme();
   const {
     isRunning,
     setIsRunning,
@@ -34,6 +30,11 @@ export function HomeScreen({onNavigateToSettings}: HomeScreenProps) {
   } = useAppStore();
 
   const [refreshing, setRefreshing] = React.useState(false);
+
+  const onNavigateToSettings = useCallback(
+    () => navigation.navigate('Settings'),
+    [navigation],
+  );
 
   const loadData = useCallback(async () => {
     try {
@@ -82,6 +83,7 @@ export function HomeScreen({onNavigateToSettings}: HomeScreenProps) {
   }, [loadData]);
 
   const toggleService = useCallback(async () => {
+    RNHapticFeedback.trigger('impactMedium');
     try {
       if (isRunning) {
         await SmsForwarder.stopService();
@@ -97,109 +99,181 @@ export function HomeScreen({onNavigateToSettings}: HomeScreenProps) {
     }
   }, [isRunning, setIsRunning]);
 
+  const lastSms =
+    deliveryLog.length > 0
+      ? `${truncate(deliveryLog[0].sender, 12)} · ${timeAgo(deliveryLog[0].loggedAt)}`
+      : 'None yet';
+
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>SMS Forwarder</Text>
-        <TouchableOpacity
+    <View
+      style={[styles.container, {backgroundColor: theme.colors.background}]}>
+      <Appbar.Header mode="small" elevated={false}>
+        <Appbar.Content title="SMS Forwarder" titleStyle={styles.appbarTitle} />
+        <Appbar.Action
+          icon="cog-outline"
           onPress={onNavigateToSettings}
-          testID="settings-button">
-          <Text style={styles.settingsIcon}>Settings</Text>
-        </TouchableOpacity>
-      </View>
+          testID="settings-button"
+          accessibilityLabel="Settings"
+        />
+      </Appbar.Header>
 
-      <StatusBadge isRunning={isRunning} />
-
-      {config?.toEmail ? (
-        <Text style={styles.subtitle}>
-          Forwarding to: {config.toEmail}
-        </Text>
-      ) : null}
-
-      <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Last SMS</Text>
-          <Text style={styles.statValue}>
-            {deliveryLog.length > 0
-              ? `${truncate(deliveryLog[0].sender, 12)} · ${timeAgo(deliveryLog[0].loggedAt)}`
-              : 'None yet'}
-          </Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Heartbeat</Text>
-          <Text style={styles.statValue}>
-            {lastHeartbeat ? timeAgo(lastHeartbeat) : 'Never'}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Battery</Text>
-          <Text style={styles.statValue}>{batteryLevel}%</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Queued</Text>
-          <Text style={styles.statValue}>{pendingCount}</Text>
-        </View>
-      </View>
-
-      <TouchableOpacity
-        style={[
-          styles.toggleButton,
-          isRunning ? styles.stopButton : styles.startButton,
-        ]}
-        onPress={toggleService}
-        testID="toggle-button">
-        <Text style={styles.toggleButtonText}>
-          {isRunning ? 'Pause Forwarding' : 'Start Forwarding'}
-        </Text>
-      </TouchableOpacity>
-
-      <Text style={styles.sectionTitle}>Recent Activity</Text>
       <FlatList
         data={deliveryLog.slice(0, 20)}
         keyExtractor={(_, index) => index.toString()}
         renderItem={({item}) => <LogItem entry={item} />}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.colors.primary}
+          />
+        }
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <View>
+            <Card mode="elevated" style={styles.heroCard}>
+              <Card.Content style={styles.heroContent}>
+                <StatusBadge isRunning={isRunning} />
+                {config?.toEmail ? (
+                  <Text
+                    variant="bodyMedium"
+                    style={[
+                      styles.heroEmail,
+                      {color: theme.colors.onSurfaceVariant},
+                    ]}>
+                    Forwarding to {config.toEmail}
+                  </Text>
+                ) : (
+                  <Text
+                    variant="bodyMedium"
+                    style={[
+                      styles.heroEmail,
+                      {color: theme.colors.onSurfaceVariant},
+                    ]}>
+                    Not configured yet
+                  </Text>
+                )}
+                <Button
+                  mode="contained"
+                  icon={isRunning ? 'pause' : 'play'}
+                  onPress={toggleService}
+                  testID="toggle-button"
+                  style={styles.toggleButton}
+                  contentStyle={styles.toggleButtonContent}
+                  labelStyle={styles.toggleButtonLabel}>
+                  {isRunning ? 'Pause Forwarding' : 'Start Forwarding'}
+                </Button>
+              </Card.Content>
+            </Card>
+
+            <View style={styles.statsRow}>
+              <StatCard label="Last SMS" value={lastSms} icon="email-outline" />
+              <StatCard
+                label="Heartbeat"
+                value={lastHeartbeat ? timeAgo(lastHeartbeat) : 'Never'}
+                icon="heart-pulse"
+              />
+            </View>
+            <View style={styles.statsRow}>
+              <StatCard
+                label="Battery"
+                value={`${batteryLevel}%`}
+                icon="battery"
+              />
+              <StatCard
+                label="Queued"
+                value={String(pendingCount)}
+                icon="tray-full"
+              />
+            </View>
+
+            <Text
+              variant="titleMedium"
+              style={[
+                styles.sectionTitle,
+                {color: theme.colors.onBackground},
+              ]}>
+              Recent Activity
+            </Text>
+          </View>
         }
         ListEmptyComponent={
-          <Text style={styles.emptyText}>No activity yet</Text>
+          <Text
+            style={[
+              styles.emptyText,
+              {color: theme.colors.onSurfaceVariant},
+            ]}>
+            No activity yet
+          </Text>
         }
-        style={styles.logList}
       />
     </View>
   );
 }
 
+interface StatCardProps {
+  label: string;
+  value: string;
+  icon: string;
+}
+
+function StatCard({label, value}: StatCardProps) {
+  const theme = useTheme();
+  return (
+    <Card
+      mode="contained"
+      style={[
+        styles.statCard,
+        {backgroundColor: theme.colors.surfaceVariant},
+      ]}>
+      <Card.Content style={styles.statCardContent}>
+        <Text
+          variant="labelSmall"
+          style={[
+            styles.statLabel,
+            {color: theme.colors.onSurfaceVariant},
+          ]}>
+          {label.toUpperCase()}
+        </Text>
+        <Text
+          variant="titleMedium"
+          style={[styles.statValue, {color: theme.colors.onSurface}]}>
+          {value}
+        </Text>
+      </Card.Content>
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0f0f0f',
-    paddingTop: 60,
-    paddingHorizontal: 20,
+  container: {flex: 1},
+  appbarTitle: {fontWeight: '700'},
+  listContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 32,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  settingsIcon: {
-    fontSize: 16,
-    color: '#6c8cff',
-    fontWeight: '600',
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#888',
+  heroCard: {
+    marginTop: 8,
     marginBottom: 16,
+    borderRadius: 24,
+  },
+  heroContent: {
+    paddingVertical: 20,
+    gap: 12,
+  },
+  heroEmail: {
+    marginTop: 4,
+  },
+  toggleButton: {
+    marginTop: 8,
+    borderRadius: 999,
+  },
+  toggleButtonContent: {
+    paddingVertical: 6,
+  },
+  toggleButtonLabel: {
+    fontSize: 15,
+    fontWeight: '600',
   },
   statsRow: {
     flexDirection: 'row',
@@ -208,52 +282,26 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    backgroundColor: '#1a1a1a',
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: 18,
+  },
+  statCardContent: {
+    paddingVertical: 14,
   },
   statLabel: {
-    fontSize: 12,
-    color: '#666',
+    fontWeight: '700',
+    letterSpacing: 0.6,
     marginBottom: 4,
-    textTransform: 'uppercase',
-    fontWeight: '600',
   },
   statValue: {
-    fontSize: 16,
-    color: '#fff',
-    fontWeight: '500',
-  },
-  toggleButton: {
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    marginVertical: 16,
-  },
-  startButton: {
-    backgroundColor: '#2d7a3a',
-  },
-  stopButton: {
-    backgroundColor: '#7a2d2d',
-  },
-  toggleButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#fff',
+    fontWeight: '600',
   },
   sectionTitle: {
-    fontSize: 18,
+    marginTop: 8,
+    marginBottom: 12,
     fontWeight: '600',
-    color: '#fff',
-    marginBottom: 8,
-  },
-  logList: {
-    flex: 1,
   },
   emptyText: {
-    color: '#555',
     textAlign: 'center',
-    marginTop: 20,
-    fontSize: 14,
+    marginTop: 24,
   },
 });

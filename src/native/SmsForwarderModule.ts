@@ -24,10 +24,35 @@ export interface DeliveryLogEntry {
   loggedAt: string;
 }
 
+export interface DynamicColors {
+  primary: string;
+  onPrimary: string;
+  primaryContainer: string;
+  onPrimaryContainer: string;
+  secondary: string;
+  onSecondary: string;
+  secondaryContainer: string;
+  onSecondaryContainer: string;
+  tertiary: string;
+  onTertiary: string;
+  tertiaryContainer: string;
+  onTertiaryContainer: string;
+  background: string;
+  onBackground: string;
+  surface: string;
+  onSurface: string;
+  surfaceVariant: string;
+  onSurfaceVariant: string;
+  outline: string;
+}
+
 export const SmsForwarder = {
   startService: (): Promise<boolean> => SmsForwarderModule.startService(),
   stopService: (): Promise<boolean> => SmsForwarderModule.stopService(),
   isServiceRunning: (): Promise<boolean> => SmsForwarderModule.isServiceRunning(),
+
+  getDynamicColors: (): Promise<DynamicColors | null> =>
+    SmsForwarderModule.getDynamicColors(),
 
   saveConfig: (config: Partial<AppConfig>): Promise<boolean> =>
     SmsForwarderModule.saveConfig(config),
