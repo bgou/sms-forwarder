@@ -14,10 +14,6 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableArray
 import org.json.JSONArray
-import org.json.JSONObject
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -72,7 +68,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
             val editor = prefs.edit()
 
-            if (config.hasKey("sendgridApiKey")) editor.putString("sendgrid_api_key", config.getString("sendgridApiKey")?.trim())
+            if (config.hasKey("brevoApiKey")) editor.putString("brevo_api_key", config.getString("brevoApiKey")?.trim())
             if (config.hasKey("toEmail")) editor.putString("to_email", config.getString("toEmail"))
             if (config.hasKey("fromEmail")) editor.putString("from_email", config.getString("fromEmail"))
             if (config.hasKey("deviceName")) editor.putString("device_name", config.getString("deviceName"))
@@ -90,7 +86,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
         try {
             val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
             val map = Arguments.createMap().apply {
-                putString("sendgridApiKey", prefs.getString("sendgrid_api_key", ""))
+                putString("brevoApiKey", prefs.getString("brevo_api_key", ""))
                 putString("toEmail", prefs.getString("to_email", ""))
                 putString("fromEmail", prefs.getString("from_email", ""))
                 putString("deviceName", prefs.getString("device_name", "My Phone"))
@@ -159,24 +155,27 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
         executor.execute {
             try {
                 val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
-                val apiKey = prefs.getString("sendgrid_api_key", null)
+                val apiKey = prefs.getString("brevo_api_key", null)
                 val toEmail = prefs.getString("to_email", null)
                 val fromEmail = prefs.getString("from_email", null)
-                val deviceName = prefs.getString("device_name", "My Phone")
+                val deviceName = prefs.getString("device_name", "My Phone") ?: "My Phone"
 
                 if (apiKey.isNullOrEmpty() || toEmail.isNullOrEmpty() || fromEmail.isNullOrEmpty()) {
                     promise.reject("CONFIG_ERROR", "Email configuration is incomplete")
                     return@execute
                 }
 
-                val success = sendEmailViaApi(
-                    apiKey, fromEmail, toEmail,
-                    "SMS Forwarder — Test Email",
-                    "This is a test email from SMS Forwarder.\n\nDevice: $deviceName\nTime: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())}\n\nIf you received this, your configuration is working correctly."
+                val success = BrevoClient.send(
+                    apiKey = apiKey,
+                    fromEmail = fromEmail,
+                    fromName = deviceName,
+                    toEmail = toEmail,
+                    subject = "SMS Forwarder — Test Email",
+                    body = "This is a test email from SMS Forwarder.\n\nDevice: $deviceName\nTime: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())}\n\nIf you received this, your configuration is working correctly.",
                 )
 
                 if (success) promise.resolve(true)
-                else promise.reject("SEND_ERROR", "Failed to send test email. Check your SendGrid API key.")
+                else promise.reject("SEND_ERROR", "Failed to send test email. Check your Brevo API key and verified sender.")
             } catch (e: Exception) {
                 promise.reject("SEND_ERROR", e.message)
             }
@@ -188,10 +187,10 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
         executor.execute {
             try {
                 val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
-                val apiKey = prefs.getString("sendgrid_api_key", null)
+                val apiKey = prefs.getString("brevo_api_key", null)
                 val toEmail = prefs.getString("to_email", null)
                 val fromEmail = prefs.getString("from_email", null)
-                val deviceName = prefs.getString("device_name", "My Phone")
+                val deviceName = prefs.getString("device_name", "My Phone") ?: "My Phone"
 
                 if (apiKey.isNullOrEmpty() || toEmail.isNullOrEmpty() || fromEmail.isNullOrEmpty()) {
                     promise.reject("CONFIG_ERROR", "Email configuration is incomplete")
@@ -216,7 +215,14 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
                     |Status: Active
                 """.trimMargin()
 
-                val success = sendEmailViaApi(apiKey, fromEmail, toEmail, "Heartbeat — $deviceName ($timestamp)", body)
+                val success = BrevoClient.send(
+                    apiKey = apiKey,
+                    fromEmail = fromEmail,
+                    fromName = deviceName,
+                    toEmail = toEmail,
+                    subject = "Heartbeat — $deviceName ($timestamp)",
+                    body = body,
+                )
 
                 if (success) {
                     prefs.edit().putString("last_heartbeat", timestamp).apply()
@@ -332,36 +338,4 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
         reactApplicationContext.startActivity(intent)
     }
 
-    private fun sendEmailViaApi(apiKey: String, fromEmail: String, toEmail: String, subject: String, body: String): Boolean {
-        return try {
-            val url = URL("https://api.sendgrid.com/v3/mail/send")
-            val conn = url.openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.setRequestProperty("Authorization", "Bearer ${apiKey.trim()}")
-            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            conn.doOutput = true
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 15_000
-
-            val payload = JSONObject().apply {
-                put("personalizations", JSONArray().put(JSONObject().put(
-                    "to", JSONArray().put(JSONObject().put("email", toEmail))
-                )))
-                put("from", JSONObject().put("email", fromEmail))
-                put("subject", subject)
-                put("content", JSONArray().put(JSONObject().apply {
-                    put("type", "text/plain")
-                    put("value", body)
-                }))
-            }
-
-            conn.outputStream.write(payload.toString().toByteArray(Charsets.UTF_8))
-            val responseCode = conn.responseCode
-            conn.disconnect()
-            responseCode in 200..299
-        } catch (e: Exception) {
-            e.printStackTrace()
-            false
-        }
-    }
 }

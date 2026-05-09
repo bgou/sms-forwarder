@@ -8,7 +8,7 @@ jest.mock('../src/native/SmsForwarderModule', () => {
     isServiceRunning: jest.fn().mockResolvedValue(false),
     saveConfig: jest.fn().mockResolvedValue(true),
     getConfig: jest.fn().mockResolvedValue({
-      sendgridApiKey: '',
+      brevoApiKey: '',
       toEmail: '',
       fromEmail: '',
       deviceName: 'My Phone',

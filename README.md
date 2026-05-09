@@ -1,6 +1,6 @@
 # SMS Forwarder
 
-An Android app that intercepts incoming SMS messages and forwards them to a configured email address via SendGrid. Built with React Native and native Kotlin modules.
+An Android app that intercepts incoming SMS messages and forwards them to a configured email address via Brevo. Built with React Native and native Kotlin modules.
 
 ## Target Device
 
@@ -9,7 +9,7 @@ An Android app that intercepts incoming SMS messages and forwards them to a conf
 
 ## Features
 
-- **SMS Forwarding** — Intercepts incoming SMS via BroadcastReceiver, queues and sends via SendGrid
+- **SMS Forwarding** — Intercepts incoming SMS via BroadcastReceiver, queues and sends via Brevo
 - **Foreground Service** — Persistent service survives screen-off, Doze mode, and app backgrounding
 - **Auto-restart on Boot** — BOOT_COMPLETED receiver restarts the service after reboot
 - **Periodic Heartbeat** — WorkManager sends scheduled heartbeat emails so you know the phone is alive
@@ -22,7 +22,7 @@ An Android app that intercepts incoming SMS messages and forwards them to a conf
 - **Node.js** >= 22.11.0
 - **JDK 17** (bundled with Android Studio)
 - **Android Studio** with Android SDK 36
-- **SendGrid account** with a verified sender and API key
+- **Brevo account** with a verified sender and API key (scope: Send transactional emails)
 
 ## Environment Setup
 
@@ -71,7 +71,7 @@ npm test
 ## Testing
 
 ```bash
-npm test              # Run all 40 tests
+npm test              # Run all 42 tests
 npx jest --watch      # Watch mode
 npx jest --coverage   # With coverage report
 ```
@@ -99,8 +99,8 @@ android/app/src/main/java/com/smsforwarder/
 
 On first launch, the app requests SMS and notification permissions, then navigate to Settings to configure:
 
-1. **SendGrid API Key** — from your SendGrid dashboard
-2. **Sender Email** — must be a verified sender in SendGrid
+1. **Brevo API Key** — from **SMTP & API → API keys** in your Brevo dashboard (scope: Send transactional emails)
+2. **Sender Email** — must be a verified sender in Brevo (**Senders & IP → Senders**)
 3. **Destination Email** — where forwarded SMS messages are sent
 4. **Device Name** — identifies the phone in email subjects
 5. **Heartbeat Interval** — 1h, 6h, 12h, or 24h

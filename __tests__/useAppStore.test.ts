@@ -32,7 +32,7 @@ describe('useAppStore', () => {
 
   it('updates config', () => {
     const config = {
-      sendgridApiKey: 'SG.test',
+      brevoApiKey: 'xkeysib-test',
       toEmail: 'user@example.com',
       fromEmail: 'from@example.com',
       deviceName: 'Test Phone',

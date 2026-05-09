@@ -21,7 +21,7 @@ const HEARTBEAT_OPTIONS = [1, 6, 12, 24];
 export function SettingsScreen({onBack}: SettingsScreenProps) {
   const {config, setConfig} = useAppStore();
 
-  const [sendgridApiKey, setSendgridApiKey] = useState('');
+  const [brevoApiKey, setBrevoApiKey] = useState('');
   const [toEmail, setToEmail] = useState('');
   const [fromEmail, setFromEmail] = useState('');
   const [deviceName, setDeviceName] = useState('');
@@ -35,7 +35,7 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
 
   useEffect(() => {
     if (config) {
-      setSendgridApiKey(config.sendgridApiKey);
+      setBrevoApiKey(config.brevoApiKey);
       setToEmail(config.toEmail);
       setFromEmail(config.fromEmail);
       setDeviceName(config.deviceName);
@@ -55,15 +55,15 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
       Alert.alert('Invalid Email', 'Please enter a valid sender email.');
       return;
     }
-    if (!sendgridApiKey.trim()) {
-      Alert.alert('Missing API Key', 'Please enter your SendGrid API key.');
+    if (!brevoApiKey.trim()) {
+      Alert.alert('Missing API Key', 'Please enter your Brevo API key.');
       return;
     }
 
     setIsSaving(true);
     try {
       const newConfig = {
-        sendgridApiKey,
+        brevoApiKey,
         toEmail,
         fromEmail,
         deviceName: deviceName || 'My Phone',
@@ -84,7 +84,7 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
       setIsSaving(false);
     }
   }, [
-    sendgridApiKey,
+    brevoApiKey,
     toEmail,
     fromEmail,
     deviceName,
@@ -149,17 +149,17 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
 
       <Text style={styles.sectionTitle}>Email Configuration</Text>
 
-      <Text style={styles.label}>SendGrid API Key</Text>
+      <Text style={styles.label}>Brevo API Key</Text>
       <TextInput
         style={styles.input}
-        value={sendgridApiKey}
-        onChangeText={setSendgridApiKey}
-        placeholder="SG.xxxxx..."
+        value={brevoApiKey}
+        onChangeText={setBrevoApiKey}
+        placeholder="xkeysib-xxxxx..."
         placeholderTextColor="#555"
         autoCapitalize="none"
         autoCorrect={false}
         secureTextEntry
-        testID="sendgrid-input"
+        testID="brevo-input"
       />
 
       <Text style={styles.label}>Destination Email</Text>
@@ -175,7 +175,7 @@ export function SettingsScreen({onBack}: SettingsScreenProps) {
         testID="to-email-input"
       />
 
-      <Text style={styles.label}>Sender Email (SendGrid verified)</Text>
+      <Text style={styles.label}>Sender Email (Brevo verified)</Text>
       <TextInput
         style={styles.input}
         value={fromEmail}

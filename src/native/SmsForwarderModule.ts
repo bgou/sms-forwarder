@@ -9,7 +9,7 @@ export interface SmsMessage {
 }
 
 export interface AppConfig {
-  sendgridApiKey: string;
+  brevoApiKey: string;
   toEmail: string;
   fromEmail: string;
   deviceName: string;

@@ -10,7 +10,7 @@ describe('SettingsScreen', () => {
     jest.clearAllMocks();
     useAppStore.setState({
       config: {
-        sendgridApiKey: 'SG.test',
+        brevoApiKey: 'xkeysib-test',
         toEmail: 'user@example.com',
         fromEmail: 'from@example.com',
         deviceName: 'Test Phone',
@@ -38,7 +38,7 @@ describe('SettingsScreen', () => {
   it('renders all input fields', async () => {
     const {getByTestId} = render(<SettingsScreen onBack={mockBack} />);
     await waitFor(() => {
-      expect(getByTestId('sendgrid-input')).toBeTruthy();
+      expect(getByTestId('brevo-input')).toBeTruthy();
       expect(getByTestId('to-email-input')).toBeTruthy();
       expect(getByTestId('from-email-input')).toBeTruthy();
       expect(getByTestId('device-name-input')).toBeTruthy();
