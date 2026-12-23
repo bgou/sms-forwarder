@@ -38,6 +38,22 @@ class SmsForwarderService : Service() {
             val intent = Intent(context, SmsForwarderService::class.java)
             context.stopService(intent)
         }
+
+        internal fun formatEmailBody(
+            body: String,
+            sender: String,
+            timestamp: String,
+            deviceName: String,
+        ): String {
+            return buildString {
+                append(body)
+                append("\n\n---\n")
+                append("SMS Forwarded by SMS Forwarder\n")
+                append("From: ").append(sender).append('\n')
+                append("Time: ").append(timestamp).append('\n')
+                append("Device: ").append(deviceName)
+            }
+        }
     }
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -180,16 +196,12 @@ class SmsForwarderService : Service() {
     }
 
     private fun buildEmailBody(msg: JSONObject, deviceName: String): String {
-        return """
-            |SMS Forwarded by SMS Forwarder
-            |
-            |From: ${msg.getString("sender")}
-            |Time: ${msg.getString("timestamp")}
-            |Device: $deviceName
-            |
-            |Message:
-            |${msg.getString("body")}
-        """.trimMargin()
+        return formatEmailBody(
+            body = msg.getString("body"),
+            sender = msg.getString("sender"),
+            timestamp = msg.getString("timestamp"),
+            deviceName = deviceName,
+        )
     }
 
     private fun logDelivery(msg: JSONObject, status: String) {

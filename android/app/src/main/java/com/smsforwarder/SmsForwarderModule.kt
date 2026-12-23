@@ -15,6 +15,7 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableArray
 import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -179,10 +180,19 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
         try {
             val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
             val prefs = reactApplicationContext.getSharedPreferences("sms_queue", Context.MODE_PRIVATE)
-            val queueJson = prefs.getString("pending", "[]")
-            val entry = """{"sender":"${sender.replace("\"", "\\\"")}","body":"${body.replace("\"", "\\\"").replace("\n", "\\n")}","timestamp":"$timestamp"}"""
-            val updatedQueue = if (queueJson == "[]") "[$entry]" else "${queueJson!!.dropLast(1)},$entry]"
-            prefs.edit().putString("pending", updatedQueue).commit()
+            val queueJson = prefs.getString("pending", "[]") ?: "[]"
+            val queue = try {
+                JSONArray(queueJson)
+            } catch (_: Exception) {
+                JSONArray()
+            }
+            val entry = JSONObject().apply {
+                put("sender", sender)
+                put("body", body)
+                put("timestamp", timestamp)
+            }
+            queue.put(entry)
+            prefs.edit().putString("pending", queue.toString()).commit()
             SmsForwarderService.start(reactApplicationContext)
             promise.resolve(true)
         } catch (e: Exception) {

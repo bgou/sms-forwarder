@@ -9,6 +9,7 @@ import com.facebook.react.bridge.Arguments
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.ReactApplication
 import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,10 +44,19 @@ class SmsReceiver : BroadcastReceiver() {
                 }
 
                 val prefs = context.getSharedPreferences("sms_queue", Context.MODE_PRIVATE)
-                val queueJson = prefs.getString("pending", "[]")
-                val entry = """{"sender":"${sender.replace("\"", "\\\"")}","body":"${body.toString().replace("\"", "\\\"").replace("\n", "\\n")}","timestamp":"$timestamp"}"""
-                val updatedQueue = if (queueJson == "[]") "[$entry]" else "${queueJson!!.dropLast(1)},$entry]"
-                prefs.edit().putString("pending", updatedQueue).commit()
+                val queueJson = prefs.getString("pending", "[]") ?: "[]"
+                val queue = try {
+                    JSONArray(queueJson)
+                } catch (_: Exception) {
+                    JSONArray()
+                }
+                val entry = JSONObject().apply {
+                    put("sender", sender)
+                    put("body", body.toString())
+                    put("timestamp", timestamp)
+                }
+                queue.put(entry)
+                prefs.edit().putString("pending", queue.toString()).commit()
                 Log.d(TAG, "Queued SMS from $sender")
 
                 try {
