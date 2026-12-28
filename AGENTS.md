@@ -1,13 +1,19 @@
-# SMS Forwarder — Agent Guide
+# SMS Forwarder — Project Guide
 
-- **Stack:** React Native 0.84.1 (TS) + Kotlin native modules + Zustand + Brevo API v3.
-- **Target:** Samsung Galaxy S24 Ultra — Android 16 (API 36), One UI 8.0 (`arm64-v8a`). Always verify Android 16+ / One UI 8.0+ APIs and background limits against developer.android.com.
+- **Stack:** React Native 0.84.1 (TS), Kotlin native modules, Zustand, Brevo API v3, WorkManager, SharedPreferences JSON queue.
+- **Target:** Samsung Galaxy S24 Ultra — Android 16 (API 36), One UI 8.0 (`arm64-v8a`). Always verify Android 16+ / One UI 8.0+ APIs, permissions, and background limits against developer.android.com.
 
-## Verify
+## Commands
 ```bash
 npm test            # Jest (native calls mocked in __tests__/setup.ts)
-npx tsc --noEmit    # TypeScript check
+npx tsc --noEmit    # TypeScript type-check
+npm start           # Metro bundler (local dev: JDK 17 + Android SDK 36)
+npm run android     # Build and run locally on device/emulator
 ```
+
+## Android 16 & One UI Notes
+- Foreground service requires `foregroundServiceType="specialUse"` and `FOREGROUND_SERVICE_SPECIAL_USE`; runtime `POST_NOTIFICATIONS` required on Android 13+; `android:exported="true"` on BroadcastReceivers.
+- Use WorkManager for periodic background tasks (survives Doze). On Samsung One UI, users must manually add the app to **Never sleeping apps**.
 
 ## Invariants & Gotchas
 - **Email format (`SmsForwarderService.formatEmailBody`):** Start with the unmodified SMS body, followed by `\n\n---\n` and metadata (`From`, `Time`, `Device`). Use `buildString`, never `.trimMargin()` over SMS text (corrupts leading whitespace/`|`).
