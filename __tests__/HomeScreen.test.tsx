@@ -20,6 +20,12 @@ describe('HomeScreen', () => {
       lastHeartbeat: null,
       batteryLevel: 85,
       isSetupComplete: false,
+      availableUpdate: null,
+      updateDismissed: false,
+      updateStatus: 'idle',
+      downloadProgress: 0,
+      downloadedApkPath: null,
+      updateError: null,
     });
   });
 
@@ -93,6 +99,33 @@ describe('HomeScreen', () => {
     );
     await waitFor(() => {
       expect(getByText('No activity yet')).toBeTruthy();
+    });
+  });
+
+  it('shows non-blocking update banner on launch when a newer release is found', async () => {
+    (SmsForwarder.checkForUpdate as jest.Mock).mockResolvedValueOnce({
+      updateAvailable: true,
+      authRequired: false,
+      currentVersionName: '1.0.3',
+      currentVersionCode: 103,
+      latestVersionName: '1.0.4',
+      latestVersionCode: 104,
+      tagName: 'v1.0.4',
+      releaseNotes: '',
+      assetName: 'sms-forwarder-v1.0.4.apk',
+      assetUrl: 'https://api.github.com/repos/bgou/sms-forwarder/releases/assets/99',
+      assetSize: 29317973,
+      assetSha256: null,
+      htmlUrl: 'https://github.com/bgou/sms-forwarder/releases/tag/v1.0.4',
+    });
+
+    const {getByTestId, getByText} = renderScreen(
+      <HomeScreen navigation={navigation} route={route} />,
+    );
+
+    await waitFor(() => {
+      expect(getByTestId('update-banner')).toBeTruthy();
+      expect(getByText('Update available — v1.0.4')).toBeTruthy();
     });
   });
 });

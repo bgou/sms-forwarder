@@ -14,6 +14,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableArray
+import com.facebook.react.modules.core.DeviceEventManagerModule
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -31,6 +32,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
 
     private val executor = Executors.newSingleThreadExecutor()
+    private val updateExecutor = Executors.newSingleThreadExecutor()
 
     override fun getName(): String = "SmsForwarderModule"
 
@@ -114,6 +116,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             if (config.hasKey("fromEmail")) editor.putString("from_email", config.getString("fromEmail"))
             if (config.hasKey("deviceName")) editor.putString("device_name", config.getString("deviceName"))
             if (config.hasKey("heartbeatIntervalHours")) editor.putInt("heartbeat_interval_hours", config.getInt("heartbeatIntervalHours"))
+            if (config.hasKey("githubToken")) editor.putString("github_token", config.getString("githubToken")?.trim())
 
             editor.apply()
             promise.resolve(true)
@@ -133,6 +136,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
                 putString("deviceName", prefs.getString("device_name", "My Phone"))
                 putInt("heartbeatIntervalHours", prefs.getInt("heartbeat_interval_hours", 6))
                 putBoolean("forwardingEnabled", prefs.getBoolean("forwarding_enabled", false))
+                putString("githubToken", prefs.getString("github_token", ""))
             }
             promise.resolve(map)
         } catch (e: Exception) {
@@ -386,6 +390,126 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         reactApplicationContext.startActivity(intent)
+    }
+
+    @ReactMethod
+    fun getAppVersion(promise: Promise) {
+        try {
+            val version = AppUpdater.getAppVersion(reactApplicationContext)
+            val map = Arguments.createMap().apply {
+                putDouble("versionCode", version.versionCode.toDouble())
+                putString("versionName", version.versionName)
+            }
+            promise.resolve(map)
+        } catch (e: Exception) {
+            promise.reject("VERSION_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun checkForUpdate(promise: Promise) {
+        updateExecutor.execute {
+            try {
+                val result = AppUpdater.checkForUpdate(reactApplicationContext)
+                val map = Arguments.createMap().apply {
+                    putBoolean("updateAvailable", result.updateAvailable)
+                    putBoolean("authRequired", result.authRequired)
+                    putString("currentVersionName", result.currentVersionName)
+                    putDouble("currentVersionCode", result.currentVersionCode.toDouble())
+                    putString("latestVersionName", result.latestVersionName)
+                    if (result.latestVersionCode != null) {
+                        putDouble("latestVersionCode", result.latestVersionCode.toDouble())
+                    } else {
+                        putNull("latestVersionCode")
+                    }
+                    putString("tagName", result.tagName)
+                    putString("releaseNotes", result.releaseNotes)
+                    putString("assetName", result.assetName)
+                    putString("assetUrl", result.assetUrl)
+                    putDouble("assetSize", result.assetSize.toDouble())
+                    if (result.assetSha256 != null) {
+                        putString("assetSha256", result.assetSha256)
+                    } else {
+                        putNull("assetSha256")
+                    }
+                    putString("htmlUrl", result.htmlUrl)
+                }
+                promise.resolve(map)
+            } catch (e: Exception) {
+                promise.reject("UPDATE_CHECK_ERROR", e.message ?: "Failed to check for updates")
+            }
+        }
+    }
+
+    @ReactMethod
+    fun canInstallPackages(promise: Promise) {
+        try {
+            promise.resolve(AppUpdater.canInstallPackages(reactApplicationContext))
+        } catch (e: Exception) {
+            promise.reject("INSTALL_PERM_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun requestInstallPackagesPermission() {
+        AppUpdater.openInstallPermissionSettings(reactApplicationContext)
+    }
+
+    @ReactMethod
+    fun downloadAndInstallUpdate(
+        assetUrl: String,
+        assetName: String,
+        expectedSha256: String?,
+        promise: Promise,
+    ) {
+        updateExecutor.execute {
+            try {
+                val result = AppUpdater.downloadAndInstall(
+                    context = reactApplicationContext,
+                    assetUrl = assetUrl,
+                    assetName = assetName,
+                    expectedSha256 = expectedSha256,
+                ) { downloaded, total, progress ->
+                    try {
+                        val event = Arguments.createMap().apply {
+                            putDouble("bytesDownloaded", downloaded.toDouble())
+                            putDouble("totalBytes", total.toDouble())
+                            putDouble("progress", progress)
+                        }
+                        reactApplicationContext
+                            .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                            .emit("onUpdateDownloadProgress", event)
+                    } catch (_: Exception) {}
+                }
+                val map = Arguments.createMap().apply {
+                    putString("filePath", result.filePath)
+                    putBoolean("installedPromptLaunched", result.installedPromptLaunched)
+                    putBoolean("needsInstallPermission", result.needsInstallPermission)
+                }
+                promise.resolve(map)
+            } catch (e: Exception) {
+                promise.reject("UPDATE_DOWNLOAD_ERROR", e.message ?: "Failed to download update")
+            }
+        }
+    }
+
+    @ReactMethod
+    fun installDownloadedApk(filePath: String, promise: Promise) {
+        try {
+            promise.resolve(AppUpdater.installDownloadedApk(reactApplicationContext, filePath))
+        } catch (e: Exception) {
+            promise.reject("INSTALL_ERROR", e.message ?: "Failed to launch installer")
+        }
+    }
+
+    @ReactMethod
+    fun addListener(@Suppress("UNUSED_PARAMETER") eventName: String) {
+        // Required for NativeEventEmitter
+    }
+
+    @ReactMethod
+    fun removeListeners(@Suppress("UNUSED_PARAMETER") count: Int) {
+        // Required for NativeEventEmitter
     }
 
 }

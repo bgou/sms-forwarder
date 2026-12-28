@@ -15,6 +15,40 @@ export interface AppConfig {
   deviceName: string;
   heartbeatIntervalHours: number;
   forwardingEnabled: boolean;
+  githubToken?: string;
+}
+
+export interface AppVersionInfo {
+  versionCode: number;
+  versionName: string;
+}
+
+export interface UpdateInfo {
+  updateAvailable: boolean;
+  authRequired: boolean;
+  currentVersionName: string;
+  currentVersionCode: number;
+  latestVersionName: string;
+  latestVersionCode: number | null;
+  tagName: string;
+  releaseNotes: string;
+  assetName: string;
+  assetUrl: string;
+  assetSize: number;
+  assetSha256: string | null;
+  htmlUrl: string;
+}
+
+export interface UpdateDownloadProgress {
+  bytesDownloaded: number;
+  totalBytes: number;
+  progress: number;
+}
+
+export interface UpdateDownloadResult {
+  filePath: string;
+  installedPromptLaunched: boolean;
+  needsInstallPermission: boolean;
 }
 
 export interface DeliveryLogEntry {
@@ -88,6 +122,27 @@ export const SmsForwarder = {
     SmsForwarderModule.isBatteryOptimizationDisabled(),
   requestDisableBatteryOptimization: (): void =>
     SmsForwarderModule.requestDisableBatteryOptimization(),
+
+  getAppVersion: (): Promise<AppVersionInfo> =>
+    SmsForwarderModule.getAppVersion(),
+  checkForUpdate: (): Promise<UpdateInfo> =>
+    SmsForwarderModule.checkForUpdate(),
+  canInstallPackages: (): Promise<boolean> =>
+    SmsForwarderModule.canInstallPackages(),
+  requestInstallPackagesPermission: (): void =>
+    SmsForwarderModule.requestInstallPackagesPermission(),
+  downloadAndInstallUpdate: (
+    assetUrl: string,
+    assetName: string,
+    expectedSha256: string | null,
+  ): Promise<UpdateDownloadResult> =>
+    SmsForwarderModule.downloadAndInstallUpdate(
+      assetUrl,
+      assetName,
+      expectedSha256,
+    ),
+  installDownloadedApk: (filePath: string): Promise<boolean> =>
+    SmsForwarderModule.installDownloadedApk(filePath),
 };
 
 export const SmsEventEmitter = new NativeEventEmitter(SmsForwarderModule);

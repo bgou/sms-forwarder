@@ -102,6 +102,7 @@ jest.mock('../src/native/SmsForwarderModule', () => {
       deviceName: 'My Phone',
       heartbeatIntervalHours: 6,
       forwardingEnabled: false,
+      githubToken: '',
     }),
     getDeliveryLog: jest.fn().mockResolvedValue([]),
     getPendingCount: jest.fn().mockResolvedValue(0),
@@ -118,6 +119,33 @@ jest.mock('../src/native/SmsForwarderModule', () => {
     setFilterList: jest.fn().mockResolvedValue(true),
     getFilterList: jest.fn().mockResolvedValue([]),
     requestDisableBatteryOptimization: jest.fn(),
+    getAppVersion: jest.fn().mockResolvedValue({
+      versionCode: 103,
+      versionName: '1.0.3',
+    }),
+    checkForUpdate: jest.fn().mockResolvedValue({
+      updateAvailable: false,
+      authRequired: false,
+      currentVersionName: '1.0.3',
+      currentVersionCode: 103,
+      latestVersionName: '1.0.3',
+      latestVersionCode: 103,
+      tagName: 'v1.0.3',
+      releaseNotes: '',
+      assetName: 'sms-forwarder-v1.0.3.apk',
+      assetUrl: 'https://api.github.com/repos/bgou/sms-forwarder/releases/assets/1',
+      assetSize: 29317973,
+      assetSha256: null,
+      htmlUrl: 'https://github.com/bgou/sms-forwarder/releases/tag/v1.0.3',
+    }),
+    canInstallPackages: jest.fn().mockResolvedValue(true),
+    requestInstallPackagesPermission: jest.fn(),
+    downloadAndInstallUpdate: jest.fn().mockResolvedValue({
+      filePath: '/cache/updates/sms-forwarder-v1.0.4.apk',
+      installedPromptLaunched: true,
+      needsInstallPermission: false,
+    }),
+    installDownloadedApk: jest.fn().mockResolvedValue(true),
   };
 
   return {

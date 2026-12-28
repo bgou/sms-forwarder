@@ -1,5 +1,16 @@
 import {create} from 'zustand';
-import type {AppConfig, DeliveryLogEntry} from '../native/SmsForwarderModule';
+import type {
+  AppConfig,
+  DeliveryLogEntry,
+  UpdateInfo,
+} from '../native/SmsForwarderModule';
+
+export type UpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'downloading'
+  | 'needs_permission'
+  | 'error';
 
 interface AppState {
   // Service status
@@ -29,6 +40,20 @@ interface AppState {
   // Setup
   isSetupComplete: boolean;
   setSetupComplete: (complete: boolean) => void;
+
+  // In-app updates
+  availableUpdate: UpdateInfo | null;
+  setAvailableUpdate: (update: UpdateInfo | null) => void;
+  updateDismissed: boolean;
+  setUpdateDismissed: (dismissed: boolean) => void;
+  updateStatus: UpdateStatus;
+  setUpdateStatus: (status: UpdateStatus) => void;
+  downloadProgress: number;
+  setDownloadProgress: (progress: number) => void;
+  downloadedApkPath: string | null;
+  setDownloadedApkPath: (path: string | null) => void;
+  updateError: string | null;
+  setUpdateError: (error: string | null) => void;
 }
 
 export const useAppStore = create<AppState>(set => ({
@@ -46,7 +71,8 @@ export const useAppStore = create<AppState>(set => ({
         prev.fromEmail === config.fromEmail &&
         prev.deviceName === config.deviceName &&
         prev.heartbeatIntervalHours === config.heartbeatIntervalHours &&
-        prev.forwardingEnabled === config.forwardingEnabled
+        prev.forwardingEnabled === config.forwardingEnabled &&
+        (prev.githubToken ?? '') === (config.githubToken ?? '')
       ) {
         return state;
       }
@@ -67,4 +93,19 @@ export const useAppStore = create<AppState>(set => ({
 
   isSetupComplete: false,
   setSetupComplete: (isSetupComplete: boolean) => set({isSetupComplete}),
+
+  availableUpdate: null,
+  setAvailableUpdate: (availableUpdate: UpdateInfo | null) =>
+    set({availableUpdate}),
+  updateDismissed: false,
+  setUpdateDismissed: (updateDismissed: boolean) => set({updateDismissed}),
+  updateStatus: 'idle',
+  setUpdateStatus: (updateStatus: UpdateStatus) => set({updateStatus}),
+  downloadProgress: 0,
+  setDownloadProgress: (downloadProgress: number) => set({downloadProgress}),
+  downloadedApkPath: null,
+  setDownloadedApkPath: (downloadedApkPath: string | null) =>
+    set({downloadedApkPath}),
+  updateError: null,
+  setUpdateError: (updateError: string | null) => set({updateError}),
 }));

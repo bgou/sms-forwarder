@@ -79,12 +79,20 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.smsforwarder"
+    buildFeatures {
+        buildConfig true
+    }
     defaultConfig {
         applicationId "com.smsforwarder"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((System.getenv("APP_VERSION_CODE") ?: findProperty("APP_VERSION_CODE") ?: "2").toString().toInteger())
         versionName((System.getenv("APP_VERSION_NAME") ?: findProperty("APP_VERSION_NAME") ?: "1.0.0").toString())
+        def githubUpdateToken = (System.getenv("GITHUB_UPDATE_TOKEN") ?: findProperty("GITHUB_UPDATE_TOKEN") ?: "")
+            .toString()
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+        buildConfigField "String", "GITHUB_UPDATE_TOKEN", "\"${githubUpdateToken}\""
     }
     signingConfigs {
         debug {

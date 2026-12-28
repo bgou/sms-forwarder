@@ -13,10 +13,14 @@ import {
 } from 'react-native-paper';
 import RNHapticFeedback from 'react-native-haptic-feedback';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {SmsForwarder} from '../native/SmsForwarderModule';
+import {
+  SmsForwarder,
+  type AppVersionInfo,
+} from '../native/SmsForwarderModule';
 import {useAppStore} from '../store/useAppStore';
 import {isValidEmail} from '../utils/formatters';
 import {useConfirmSheet} from '../hooks/useConfirmSheet';
+import {UpdateBanner} from '../components/UpdateBanner';
 import type {RootStackParamList} from '../navigation/AppNavigator';
 
 type SettingsScreenProps = NativeStackScreenProps<RootStackParamList, 'Settings'>;
@@ -25,7 +29,14 @@ const HEARTBEAT_OPTIONS = ['1', '6', '12', '24'];
 
 export function SettingsScreen({navigation}: SettingsScreenProps) {
   const theme = useTheme();
-  const {config, setConfig} = useAppStore();
+  const {
+    config,
+    setConfig,
+    setAvailableUpdate,
+    setUpdateDismissed,
+    setUpdateStatus,
+    setUpdateError,
+  } = useAppStore();
   const {Sheet, showSuccess, showError} = useConfirmSheet();
 
   const [brevoApiKey, setBrevoApiKey] = useState('');
@@ -34,6 +45,10 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
   const [fromEmail, setFromEmail] = useState('');
   const [deviceName, setDeviceName] = useState('');
   const [heartbeatInterval, setHeartbeatInterval] = useState(6);
+  const [githubToken, setGithubToken] = useState('');
+  const [showGithubToken, setShowGithubToken] = useState(false);
+  const [appVersion, setAppVersion] = useState<AppVersionInfo | null>(null);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [batteryOptDisabled, setBatteryOptDisabled] = useState(false);
@@ -53,6 +68,7 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
       setFromEmail(config.fromEmail);
       setDeviceName(config.deviceName);
       setHeartbeatInterval(config.heartbeatIntervalHours);
+      setGithubToken(config.githubToken ?? '');
     }
   }, [config]);
 
@@ -60,6 +76,9 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
     SmsForwarder.isBatteryOptimizationDisabled().then(setBatteryOptDisabled);
     SmsForwarder.getFilterMode().then(mode => setFilterMode(mode as any));
     SmsForwarder.getFilterList().then(list => setFilterListText(list.join('\n')));
+    SmsForwarder.getAppVersion()
+      .then(setAppVersion)
+      .catch(() => {});
   }, []);
 
   const handleSave = useCallback(async () => {
@@ -85,6 +104,7 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
         fromEmail,
         deviceName: deviceName || 'My Phone',
         heartbeatIntervalHours: heartbeatInterval,
+        githubToken,
       };
       await SmsForwarder.saveConfig(newConfig);
       const running = await SmsForwarder.isServiceRunning();
@@ -98,6 +118,7 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
       setFromEmail(updated.fromEmail);
       setDeviceName(updated.deviceName);
       setHeartbeatInterval(updated.heartbeatIntervalHours);
+      setGithubToken(updated.githubToken ?? '');
       showSuccess('Saved', 'Configuration saved successfully.');
     } catch (_e) {
       showError('Error', 'Failed to save configuration.');
@@ -110,6 +131,7 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
     fromEmail,
     deviceName,
     heartbeatInterval,
+    githubToken,
     setConfig,
     showSuccess,
     showError,
@@ -158,6 +180,48 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
       setIsSimulating(false);
     }
   }, [showSuccess, showError]);
+
+  const handleCheckForUpdates = useCallback(async () => {
+    RNHapticFeedback.trigger('impactLight');
+    setIsCheckingUpdate(true);
+    try {
+      await SmsForwarder.saveConfig({githubToken});
+      const updatedConfig = await SmsForwarder.getConfig();
+      setConfig(updatedConfig);
+
+      const info = await SmsForwarder.checkForUpdate();
+      if (info.authRequired) {
+        showError(
+          'GitHub Token Required',
+          'Paste a fine-grained GitHub PAT with Contents: Read-only access to bgou/sms-forwarder, then tap Check for Updates again.',
+        );
+      } else if (info.updateAvailable) {
+        setAvailableUpdate(info);
+        setUpdateDismissed(false);
+        setUpdateStatus('idle');
+        setUpdateError(null);
+      } else {
+        setAvailableUpdate(null);
+        showSuccess(
+          'Up to Date',
+          `You are running the latest version (v${info.currentVersionName}).`,
+        );
+      }
+    } catch (e: any) {
+      showError('Update Check Failed', e?.message || 'Could not check for updates.');
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  }, [
+    githubToken,
+    setAvailableUpdate,
+    setConfig,
+    setUpdateDismissed,
+    setUpdateError,
+    setUpdateStatus,
+    showError,
+    showSuccess,
+  ]);
 
   return (
     <View
@@ -339,6 +403,59 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
           </HelperText>
         </List.Section>
 
+        <List.Section>
+          <List.Subheader style={styles.subheader}>App Updates</List.Subheader>
+          {appVersion && (
+            <Text
+              variant="bodySmall"
+              style={[
+                styles.versionText,
+                {color: theme.colors.onSurfaceVariant},
+              ]}
+              testID="app-version-text">
+              Installed version: v{appVersion.versionName} (build{' '}
+              {appVersion.versionCode})
+            </Text>
+          )}
+          <UpdateBanner />
+          <TextInput
+            mode="outlined"
+            label="GitHub Token (private repo updates)"
+            value={githubToken}
+            onChangeText={setGithubToken}
+            placeholder="github_pat_xxxxx..."
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry={!showGithubToken}
+            right={
+              <TextInput.Icon
+                icon={showGithubToken ? 'eye-off' : 'eye'}
+                onPress={() => setShowGithubToken(v => !v)}
+              />
+            }
+            style={styles.input}
+            testID="github-token-input"
+          />
+          <HelperText
+            type="info"
+            visible
+            style={[styles.hint, {color: theme.colors.onSurfaceVariant}]}>
+            Fine-grained GitHub PAT with Contents: Read-only access to
+            bgou/sms-forwarder. Enables automatic update checks on launch.
+          </HelperText>
+          <Button
+            mode="contained-tonal"
+            icon="update"
+            onPress={handleCheckForUpdates}
+            loading={isCheckingUpdate}
+            disabled={isCheckingUpdate}
+            style={styles.action}
+            contentStyle={styles.actionContent}
+            testID="check-update-button">
+            Check for Updates
+          </Button>
+        </List.Section>
+
         <View style={styles.bottomSpacer} />
       </ScrollView>
 
@@ -383,6 +500,10 @@ const styles = StyleSheet.create({
   },
   hint: {
     paddingHorizontal: 16,
+  },
+  versionText: {
+    paddingHorizontal: 16,
+    marginBottom: 8,
   },
   bottomSpacer: {
     height: 32,

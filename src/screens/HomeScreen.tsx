@@ -8,6 +8,7 @@ import {SmsForwarder, SmsEventEmitter} from '../native/SmsForwarderModule';
 import {timeAgo, truncate} from '../utils/formatters';
 import {StatusBadge} from '../components/StatusBadge';
 import {LogItem} from '../components/LogItem';
+import {UpdateBanner} from '../components/UpdateBanner';
 import type {RootStackParamList} from '../navigation/AppNavigator';
 
 type HomeScreenProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
@@ -27,6 +28,8 @@ export function HomeScreen({navigation}: HomeScreenProps) {
     setLastHeartbeat,
     batteryLevel,
     setBatteryLevel,
+    setAvailableUpdate,
+    setUpdateDismissed,
   } = useAppStore();
 
   const [refreshing, setRefreshing] = React.useState(false);
@@ -75,6 +78,24 @@ export function HomeScreen({navigation}: HomeScreenProps) {
       sub.remove();
     };
   }, [loadData]);
+
+  // Non-blocking update check once on app launch
+  useEffect(() => {
+    let cancelled = false;
+    SmsForwarder.checkForUpdate()
+      .then(info => {
+        if (!cancelled && info?.updateAvailable) {
+          setAvailableUpdate(info);
+          setUpdateDismissed(false);
+        }
+      })
+      .catch(() => {
+        // Silently ignore offline / auth errors on background launch check
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [setAvailableUpdate, setUpdateDismissed]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -131,6 +152,7 @@ export function HomeScreen({navigation}: HomeScreenProps) {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View>
+            <UpdateBanner />
             <Card mode="elevated" style={styles.heroCard}>
               <Card.Content style={styles.heroContent}>
                 <StatusBadge isRunning={isRunning} />
