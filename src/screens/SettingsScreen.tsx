@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {View, StyleSheet, ScrollView} from 'react-native';
 import {
   Appbar,
@@ -41,21 +41,26 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
   const [filterListText, setFilterListText] = useState('');
   const [isFilterSaving, setIsFilterSaving] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
+  const hasHydratedConfigRef = useRef(false);
 
   const onBack = useCallback(() => navigation.goBack(), [navigation]);
 
   useEffect(() => {
-    if (config) {
+    if (config && !hasHydratedConfigRef.current) {
+      hasHydratedConfigRef.current = true;
       setBrevoApiKey(config.brevoApiKey);
       setToEmail(config.toEmail);
       setFromEmail(config.fromEmail);
       setDeviceName(config.deviceName);
       setHeartbeatInterval(config.heartbeatIntervalHours);
     }
+  }, [config]);
+
+  useEffect(() => {
     SmsForwarder.isBatteryOptimizationDisabled().then(setBatteryOptDisabled);
     SmsForwarder.getFilterMode().then(mode => setFilterMode(mode as any));
     SmsForwarder.getFilterList().then(list => setFilterListText(list.join('\n')));
-  }, [config]);
+  }, []);
 
   const handleSave = useCallback(async () => {
     if (!isValidEmail(toEmail)) {
@@ -88,6 +93,11 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
       }
       const updated = await SmsForwarder.getConfig();
       setConfig(updated);
+      setBrevoApiKey(updated.brevoApiKey);
+      setToEmail(updated.toEmail);
+      setFromEmail(updated.fromEmail);
+      setDeviceName(updated.deviceName);
+      setHeartbeatInterval(updated.heartbeatIntervalHours);
       showSuccess('Saved', 'Configuration saved successfully.');
     } catch (_e) {
       showError('Error', 'Failed to save configuration.');
@@ -157,7 +167,9 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
         <Appbar.Content title="Settings" titleStyle={styles.appbarTitle} />
       </Appbar.Header>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled">
         <List.Section>
           <List.Subheader style={styles.subheader}>Email</List.Subheader>
           <TextInput

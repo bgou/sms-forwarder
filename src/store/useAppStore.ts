@@ -36,7 +36,22 @@ export const useAppStore = create<AppState>(set => ({
   setIsRunning: (running: boolean) => set({isRunning: running}),
 
   config: null,
-  setConfig: (config: AppConfig) => set({config}),
+  setConfig: (config: AppConfig) =>
+    set(state => {
+      const prev = state.config;
+      if (
+        prev &&
+        prev.brevoApiKey === config.brevoApiKey &&
+        prev.toEmail === config.toEmail &&
+        prev.fromEmail === config.fromEmail &&
+        prev.deviceName === config.deviceName &&
+        prev.heartbeatIntervalHours === config.heartbeatIntervalHours &&
+        prev.forwardingEnabled === config.forwardingEnabled
+      ) {
+        return state;
+      }
+      return {config};
+    }),
 
   deliveryLog: [],
   setDeliveryLog: (deliveryLog: DeliveryLogEntry[]) => set({deliveryLog}),

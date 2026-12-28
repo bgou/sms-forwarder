@@ -147,4 +147,57 @@ describe('SettingsScreen', () => {
       expect(getByTestId('filter-list-input')).toBeTruthy();
     });
   });
+
+  it('preserves unsaved form edits when store config refreshes in the background', async () => {
+    useAppStore.setState({
+      config: {
+        brevoApiKey: '',
+        toEmail: '',
+        fromEmail: '',
+        deviceName: 'My Phone',
+        heartbeatIntervalHours: 6,
+        forwardingEnabled: false,
+      },
+    });
+
+    const {getByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
+
+    await waitFor(() => {
+      expect(getByTestId('brevo-input')).toBeTruthy();
+    });
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('brevo-input'), 'xkeysib-unsaved-key');
+      fireEvent.changeText(getByTestId('to-email-input'), 'new@example.com');
+      fireEvent.changeText(getByTestId('from-email-input'), 'sender@example.com');
+      fireEvent.changeText(getByTestId('device-name-input'), 'Galaxy S24');
+      fireEvent.press(getByTestId('filter-whitelist'));
+    });
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('filter-list-input'), '+15551234567');
+    });
+
+    // Simulate HomeScreen's 15s background poll or SMS event updating config in store
+    await act(async () => {
+      useAppStore.setState({
+        config: {
+          brevoApiKey: '',
+          toEmail: '',
+          fromEmail: '',
+          deviceName: 'My Phone',
+          heartbeatIntervalHours: 6,
+          forwardingEnabled: true,
+        },
+      });
+    });
+
+    expect(getByTestId('brevo-input').props.value).toBe('xkeysib-unsaved-key');
+    expect(getByTestId('to-email-input').props.value).toBe('new@example.com');
+    expect(getByTestId('from-email-input').props.value).toBe('sender@example.com');
+    expect(getByTestId('device-name-input').props.value).toBe('Galaxy S24');
+    expect(getByTestId('filter-list-input').props.value).toBe('+15551234567');
+  });
 });

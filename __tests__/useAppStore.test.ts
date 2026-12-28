@@ -43,6 +43,22 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().config).toEqual(config);
   });
 
+  it('does not replace config reference when values are unchanged', () => {
+    const config = {
+      brevoApiKey: 'xkeysib-test',
+      toEmail: 'user@example.com',
+      fromEmail: 'from@example.com',
+      deviceName: 'Test Phone',
+      heartbeatIntervalHours: 6,
+      forwardingEnabled: true,
+    };
+    useAppStore.getState().setConfig(config);
+    const firstRef = useAppStore.getState().config;
+
+    useAppStore.getState().setConfig({...config});
+    expect(useAppStore.getState().config).toBe(firstRef);
+  });
+
   it('updates delivery log', () => {
     const log = [
       {
