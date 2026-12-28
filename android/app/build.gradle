@@ -83,8 +83,8 @@ android {
         applicationId "com.smsforwarder"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode((System.getenv("APP_VERSION_CODE") ?: findProperty("APP_VERSION_CODE") ?: "2").toString().toInteger())
+        versionName((System.getenv("APP_VERSION_NAME") ?: findProperty("APP_VERSION_NAME") ?: "1.0.0").toString())
     }
     signingConfigs {
         debug {
@@ -94,10 +94,11 @@ android {
             keyPassword 'android'
         }
         release {
-            storeFile file('release.keystore')
-            storePassword ''
-            keyAlias 'sms-forwarder'
-            keyPassword ''
+            def releaseStoreFile = System.getenv("RELEASE_STORE_FILE") ?: "release.keystore"
+            storeFile file(releaseStoreFile)
+            storePassword System.getenv("RELEASE_STORE_PASSWORD") ?: ""
+            keyAlias System.getenv("RELEASE_KEY_ALIAS") ?: "sms-forwarder"
+            keyPassword System.getenv("RELEASE_KEY_PASSWORD") ?: ""
         }
     }
     buildTypes {
