@@ -252,7 +252,7 @@ class SmsForwarderService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("SMS Forwarder")
             .setContentText(text)
-            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setSmallIcon(R.drawable.ic_stat_sms_forwarder)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .build()

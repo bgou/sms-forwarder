@@ -1,11 +1,15 @@
 import {useEffect, useState} from 'react';
-import {MD3DarkTheme, type MD3Theme} from 'react-native-paper';
+import {useColorScheme} from 'react-native';
+import {
+  MD3DarkTheme,
+  MD3LightTheme,
+  type MD3Theme,
+} from 'react-native-paper';
 import {SmsForwarder} from '../native/SmsForwarderModule';
 
-// Hand-tuned expressive dark fallback used when Material You dynamic color is
-// unavailable (Android < 12, or the system bridge fails). Picks a vivid
-// emerald accent that matches the app's prior "active" status color.
-const FALLBACK: MD3Theme = {
+// Hand-tuned expressive fallbacks used when Material You dynamic color is
+// unavailable (Android < 12, or the system bridge fails).
+const DARK_FALLBACK: MD3Theme = {
   ...MD3DarkTheme,
   colors: {
     ...MD3DarkTheme.colors,
@@ -31,18 +35,51 @@ const FALLBACK: MD3Theme = {
   },
 };
 
+const LIGHT_FALLBACK: MD3Theme = {
+  ...MD3LightTheme,
+  colors: {
+    ...MD3LightTheme.colors,
+    primary: '#15803d',
+    onPrimary: '#ffffff',
+    primaryContainer: '#dcfce7',
+    onPrimaryContainer: '#052e16',
+    secondary: '#4338ca',
+    onSecondary: '#ffffff',
+    secondaryContainer: '#e0e7ff',
+    onSecondaryContainer: '#1e1b4b',
+    tertiary: '#b45309',
+    onTertiary: '#ffffff',
+    tertiaryContainer: '#fef3c7',
+    onTertiaryContainer: '#451a03',
+    background: '#fafafa',
+    onBackground: '#171717',
+    surface: '#ffffff',
+    onSurface: '#171717',
+    surfaceVariant: '#f0f0f0',
+    onSurfaceVariant: '#404040',
+    outline: '#737373',
+  },
+};
+
 export function useDynamicTheme(): MD3Theme {
-  const [theme, setTheme] = useState<MD3Theme>(FALLBACK);
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme !== 'light';
+  const fallback = isDark ? DARK_FALLBACK : LIGHT_FALLBACK;
+  const [theme, setTheme] = useState<MD3Theme>(fallback);
 
   useEffect(() => {
+    setTheme(fallback);
     let cancelled = false;
-    SmsForwarder.getDynamicColors()
+    SmsForwarder.getDynamicColors(isDark)
       .then(colors => {
-        if (cancelled || !colors) return;
+        if (cancelled || !colors) {
+          return;
+        }
+        const base = isDark ? MD3DarkTheme : MD3LightTheme;
         setTheme({
-          ...MD3DarkTheme,
+          ...base,
           colors: {
-            ...MD3DarkTheme.colors,
+            ...base.colors,
             ...colors,
           },
         });
@@ -53,7 +90,7 @@ export function useDynamicTheme(): MD3Theme {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isDark, fallback]);
 
   return theme;
 }

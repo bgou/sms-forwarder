@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect} from 'react';
 import {View, StyleSheet, FlatList, RefreshControl} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {Appbar, Card, Text, Button, useTheme} from 'react-native-paper';
+import {Appbar, Card, Icon, Text, Button, useTheme} from 'react-native-paper';
 import RNHapticFeedback from 'react-native-haptic-feedback';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useAppStore} from '../store/useAppStore';
@@ -143,7 +143,11 @@ export function HomeScreen({navigation}: HomeScreenProps) {
       <FlatList
         data={deliveryLog.slice(0, 20)}
         keyExtractor={(_, index) => index.toString()}
-        renderItem={({item}) => <LogItem entry={item} />}
+        renderItem={({item}) => (
+          <View style={styles.adaptiveColumn}>
+            <LogItem entry={item} />
+          </View>
+        )}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -160,7 +164,7 @@ export function HomeScreen({navigation}: HomeScreenProps) {
           },
         ]}
         ListHeaderComponent={
-          <View>
+          <View style={styles.adaptiveColumn}>
             <UpdateBanner />
             <Card mode="elevated" style={styles.heroCard}>
               <Card.Content style={styles.heroContent}>
@@ -229,13 +233,15 @@ export function HomeScreen({navigation}: HomeScreenProps) {
           </View>
         }
         ListEmptyComponent={
-          <Text
-            style={[
-              styles.emptyText,
-              {color: theme.colors.onSurfaceVariant},
-            ]}>
-            No activity yet
-          </Text>
+          <View style={styles.adaptiveColumn}>
+            <Text
+              style={[
+                styles.emptyText,
+                {color: theme.colors.onSurfaceVariant},
+              ]}>
+              No activity yet
+            </Text>
+          </View>
         }
       />
     </View>
@@ -248,26 +254,35 @@ interface StatCardProps {
   icon: string;
 }
 
-function StatCard({label, value}: StatCardProps) {
+function StatCard({label, value, icon}: StatCardProps) {
   const theme = useTheme();
   return (
     <Card
       mode="contained"
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={`${label}: ${value}`}
       style={[
         styles.statCard,
         {backgroundColor: theme.colors.surfaceVariant},
       ]}>
       <Card.Content style={styles.statCardContent}>
-        <Text
-          variant="labelSmall"
-          style={[
-            styles.statLabel,
-            {color: theme.colors.onSurfaceVariant},
-          ]}>
-          {label.toUpperCase()}
-        </Text>
+        <View style={styles.statHeader}>
+          <Icon source={icon} size={16} color={theme.colors.primary} />
+          <Text
+            variant="labelSmall"
+            numberOfLines={1}
+            style={[
+              styles.statLabel,
+              {color: theme.colors.onSurfaceVariant},
+            ]}>
+            {label.toUpperCase()}
+          </Text>
+        </View>
         <Text
           variant="titleMedium"
+          numberOfLines={2}
+          ellipsizeMode="tail"
           style={[styles.statValue, {color: theme.colors.onSurface}]}>
           {value}
         </Text>
@@ -282,6 +297,11 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 16,
     paddingBottom: 32,
+  },
+  adaptiveColumn: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
   },
   heroCard: {
     marginTop: 8,
@@ -300,6 +320,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   toggleButtonContent: {
+    minHeight: 48,
     paddingVertical: 6,
   },
   toggleButtonLabel: {
@@ -318,10 +339,16 @@ const styles = StyleSheet.create({
   statCardContent: {
     paddingVertical: 14,
   },
+  statHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 6,
+  },
   statLabel: {
     fontWeight: '700',
     letterSpacing: 0.6,
-    marginBottom: 4,
+    flexShrink: 1,
   },
   statValue: {
     fontWeight: '600',

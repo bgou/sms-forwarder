@@ -219,4 +219,31 @@ describe('SettingsScreen', () => {
 
     expect(SmsForwarder.checkForUpdate).toHaveBeenCalled();
   });
+
+  it('prompts to discard unsaved changes when pressing back after editing', async () => {
+    const {getByTestId, getByText} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
+
+    await waitFor(() => {
+      expect(getByTestId('device-name-input')).toBeTruthy();
+    });
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('device-name-input'), 'Edited Phone');
+    });
+
+    await act(async () => {
+      fireEvent.press(getByTestId('back-button'));
+    });
+
+    expect(navigation.goBack).not.toHaveBeenCalled();
+    expect(getByText('Discard unsaved changes?')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(getByTestId('confirm-sheet-confirm'));
+    });
+
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  });
 });

@@ -83,8 +83,8 @@ export const SmsForwarder = {
   stopService: (): Promise<boolean> => SmsForwarderModule.stopService(),
   isServiceRunning: (): Promise<boolean> => SmsForwarderModule.isServiceRunning(),
 
-  getDynamicColors: (): Promise<DynamicColors | null> =>
-    SmsForwarderModule.getDynamicColors(),
+  getDynamicColors: (isDark = true): Promise<DynamicColors | null> =>
+    SmsForwarderModule.getDynamicColors(isDark),
 
   saveConfig: (config: Partial<AppConfig>): Promise<boolean> =>
     SmsForwarderModule.saveConfig(config),

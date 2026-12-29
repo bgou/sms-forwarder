@@ -67,7 +67,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun getDynamicColors(promise: Promise) {
+    fun getDynamicColors(isDark: Boolean, promise: Promise) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             promise.resolve(null)
             return
@@ -79,26 +79,49 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
                 val color = ctx.getColor(resId)
                 map.putString(key, String.format("#%06X", 0xFFFFFF and color))
             }
-            // MD3 dark-theme mapping per Material 3 dynamic-color spec.
-            put("primary", android.R.color.system_accent1_200)
-            put("onPrimary", android.R.color.system_accent1_800)
-            put("primaryContainer", android.R.color.system_accent1_700)
-            put("onPrimaryContainer", android.R.color.system_accent1_100)
-            put("secondary", android.R.color.system_accent2_200)
-            put("onSecondary", android.R.color.system_accent2_800)
-            put("secondaryContainer", android.R.color.system_accent2_700)
-            put("onSecondaryContainer", android.R.color.system_accent2_100)
-            put("tertiary", android.R.color.system_accent3_200)
-            put("onTertiary", android.R.color.system_accent3_800)
-            put("tertiaryContainer", android.R.color.system_accent3_700)
-            put("onTertiaryContainer", android.R.color.system_accent3_100)
-            put("background", android.R.color.system_neutral1_900)
-            put("onBackground", android.R.color.system_neutral1_100)
-            put("surface", android.R.color.system_neutral1_900)
-            put("onSurface", android.R.color.system_neutral1_100)
-            put("surfaceVariant", android.R.color.system_neutral2_700)
-            put("onSurfaceVariant", android.R.color.system_neutral2_200)
-            put("outline", android.R.color.system_neutral2_400)
+            if (isDark) {
+                // MD3 dark-theme mapping per Material 3 dynamic-color spec.
+                put("primary", android.R.color.system_accent1_200)
+                put("onPrimary", android.R.color.system_accent1_800)
+                put("primaryContainer", android.R.color.system_accent1_700)
+                put("onPrimaryContainer", android.R.color.system_accent1_100)
+                put("secondary", android.R.color.system_accent2_200)
+                put("onSecondary", android.R.color.system_accent2_800)
+                put("secondaryContainer", android.R.color.system_accent2_700)
+                put("onSecondaryContainer", android.R.color.system_accent2_100)
+                put("tertiary", android.R.color.system_accent3_200)
+                put("onTertiary", android.R.color.system_accent3_800)
+                put("tertiaryContainer", android.R.color.system_accent3_700)
+                put("onTertiaryContainer", android.R.color.system_accent3_100)
+                put("background", android.R.color.system_neutral1_900)
+                put("onBackground", android.R.color.system_neutral1_100)
+                put("surface", android.R.color.system_neutral1_900)
+                put("onSurface", android.R.color.system_neutral1_100)
+                put("surfaceVariant", android.R.color.system_neutral2_700)
+                put("onSurfaceVariant", android.R.color.system_neutral2_200)
+                put("outline", android.R.color.system_neutral2_400)
+            } else {
+                // MD3 light-theme mapping per Material 3 dynamic-color spec.
+                put("primary", android.R.color.system_accent1_600)
+                put("onPrimary", android.R.color.system_accent1_0)
+                put("primaryContainer", android.R.color.system_accent1_100)
+                put("onPrimaryContainer", android.R.color.system_accent1_900)
+                put("secondary", android.R.color.system_accent2_600)
+                put("onSecondary", android.R.color.system_accent2_0)
+                put("secondaryContainer", android.R.color.system_accent2_100)
+                put("onSecondaryContainer", android.R.color.system_accent2_900)
+                put("tertiary", android.R.color.system_accent3_600)
+                put("onTertiary", android.R.color.system_accent3_0)
+                put("tertiaryContainer", android.R.color.system_accent3_100)
+                put("onTertiaryContainer", android.R.color.system_accent3_900)
+                put("background", android.R.color.system_neutral1_10)
+                put("onBackground", android.R.color.system_neutral1_900)
+                put("surface", android.R.color.system_neutral1_10)
+                put("onSurface", android.R.color.system_neutral1_900)
+                put("surfaceVariant", android.R.color.system_neutral2_100)
+                put("onSurfaceVariant", android.R.color.system_neutral2_700)
+                put("outline", android.R.color.system_neutral2_500)
+            }
             promise.resolve(map)
         } catch (e: Exception) {
             promise.reject("DYNAMIC_COLOR_ERROR", e.message)

@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useMemo} from 'react';
 import {PermissionsAndroid, Platform, StatusBar} from 'react-native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import {PaperProvider} from 'react-native-paper';
 import {
   NavigationContainer,
   DarkTheme as NavDarkTheme,
+  DefaultTheme as NavDefaultTheme,
 } from '@react-navigation/native';
 import {BottomSheetModalProvider} from '@gorhom/bottom-sheet';
 import {AppNavigator} from './src/navigation/AppNavigator';
@@ -34,19 +35,22 @@ export default function App(): React.JSX.Element {
     requestPermissions();
   }, []);
 
-  // Bridge Paper's MD3 colors into React Navigation's theme so the headers,
-  // background, and active-tint follow the dynamic palette.
-  const navTheme = {
-    ...NavDarkTheme,
-    colors: {
-      ...NavDarkTheme.colors,
-      background: theme.colors.background,
-      card: theme.colors.surface,
-      text: theme.colors.onSurface,
-      border: theme.colors.outline,
-      primary: theme.colors.primary,
-    },
-  };
+  // Bridge Paper's MD3 colors into React Navigation's theme so headers,
+  // background, and active-tint follow the dynamic light/dark palette.
+  const navTheme = useMemo(() => {
+    const base = theme.dark ? NavDarkTheme : NavDefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background: theme.colors.background,
+        card: theme.colors.surface,
+        text: theme.colors.onSurface,
+        border: theme.colors.outline,
+        primary: theme.colors.primary,
+      },
+    };
+  }, [theme]);
 
   return (
     <GestureHandlerRootView style={{flex: 1}}>
@@ -55,8 +59,9 @@ export default function App(): React.JSX.Element {
           <NavigationContainer theme={navTheme}>
             <BottomSheetModalProvider>
               <StatusBar
-                barStyle="light-content"
-                backgroundColor={theme.colors.background}
+                barStyle={theme.dark ? 'light-content' : 'dark-content'}
+                translucent
+                backgroundColor="transparent"
               />
               <AppNavigator />
             </BottomSheetModalProvider>

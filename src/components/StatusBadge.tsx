@@ -9,19 +9,26 @@ interface StatusBadgeProps {
 export function StatusBadge({isRunning}: StatusBadgeProps) {
   const theme = useTheme();
 
-  const dotColor = isRunning ? theme.colors.primary : theme.colors.error;
-  const textColor = isRunning ? theme.colors.primary : theme.colors.error;
   const bg = isRunning
     ? theme.colors.primaryContainer
     : theme.colors.errorContainer;
+  const fg = isRunning
+    ? theme.colors.onPrimaryContainer
+    : theme.colors.onErrorContainer;
 
   return (
     <Surface
       mode="flat"
+      accessible
+      accessibilityRole="text"
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={
+        isRunning ? 'Forwarding status: Active' : 'Forwarding status: Paused'
+      }
       style={[styles.badge, {backgroundColor: bg}]}
       testID="status-badge">
-      <View style={[styles.dot, {backgroundColor: dotColor}]} />
-      <Text variant="labelLarge" style={[styles.text, {color: textColor}]}>
+      <View style={[styles.dot, {backgroundColor: fg}]} />
+      <Text variant="labelLarge" style={[styles.text, {color: fg}]}>
         {isRunning ? 'ACTIVE' : 'PAUSED'}
       </Text>
     </Surface>

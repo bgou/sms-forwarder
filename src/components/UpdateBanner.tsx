@@ -159,6 +159,14 @@ export function UpdateBanner() {
     return null;
   }
 
+  const isError = updateStatus === 'error';
+  const containerColor = isError
+    ? theme.colors.errorContainer
+    : theme.colors.primaryContainer;
+  const contentColor = isError
+    ? theme.colors.onErrorContainer
+    : theme.colors.onPrimaryContainer;
+
   const sizeLabel = formatBytes(availableUpdate.assetSize);
   const subtitle = sizeLabel
     ? `v${availableUpdate.currentVersionName} → v${availableUpdate.latestVersionName} · ${sizeLabel}`
@@ -168,20 +176,15 @@ export function UpdateBanner() {
   return (
     <Card
       mode="contained"
-      style={[
-        styles.card,
-        {backgroundColor: theme.colors.primaryContainer},
-      ]}
+      style={[styles.card, {backgroundColor: containerColor}]}
       testID="update-banner">
       <Card.Content style={styles.content}>
         <Text
           variant="titleSmall"
-          style={[styles.title, {color: theme.colors.onPrimaryContainer}]}>
+          style={[styles.title, {color: contentColor}]}>
           Update available — v{availableUpdate.latestVersionName}
         </Text>
-        <Text
-          variant="bodySmall"
-          style={{color: theme.colors.onPrimaryContainer, opacity: 0.85}}>
+        <Text variant="bodySmall" style={{color: contentColor}}>
           {subtitle}
         </Text>
 
@@ -189,12 +192,10 @@ export function UpdateBanner() {
           <View style={styles.progressWrap} testID="update-progress">
             <ProgressBar
               progress={downloadProgress}
-              color={theme.colors.onPrimaryContainer}
+              color={contentColor}
               style={styles.progressBar}
             />
-            <Text
-              variant="labelSmall"
-              style={{color: theme.colors.onPrimaryContainer}}>
+            <Text variant="labelSmall" style={{color: contentColor}}>
               Downloading update… {pct}%
             </Text>
           </View>
@@ -202,31 +203,29 @@ export function UpdateBanner() {
 
         {updateStatus === 'needs_permission' && (
           <View style={styles.sectionGap}>
-            <Text
-              variant="bodySmall"
-              style={{color: theme.colors.onPrimaryContainer}}>
+            <Text variant="bodySmall" style={{color: contentColor}}>
               Enable “Install unknown apps” for SMS Forwarder, then return here
               or tap Install.
             </Text>
             <View style={styles.actions}>
               <Button
                 mode="contained"
-                compact
+                contentStyle={styles.buttonContent}
                 onPress={handleOpenPermissionSettings}
                 testID="update-permission-button">
                 Allow Permission
               </Button>
               <Button
                 mode="contained-tonal"
-                compact
+                contentStyle={styles.buttonContent}
                 onPress={handleInstallDownloaded}
                 testID="update-install-ready-button">
                 Install
               </Button>
               <Button
                 mode="text"
-                compact
-                textColor={theme.colors.onPrimaryContainer}
+                contentStyle={styles.buttonContent}
+                textColor={contentColor}
                 onPress={handleDismiss}
                 testID="update-dismiss-button">
                 Later
@@ -235,26 +234,28 @@ export function UpdateBanner() {
           </View>
         )}
 
-        {updateStatus === 'error' && (
+        {isError && (
           <View style={styles.sectionGap}>
             <Text
               variant="bodySmall"
-              style={{color: theme.colors.error}}
+              style={{color: contentColor}}
               testID="update-error-text">
               {updateError || 'Update failed.'}
             </Text>
             <View style={styles.actions}>
               <Button
                 mode="contained"
-                compact
+                buttonColor={theme.colors.error}
+                textColor={theme.colors.onError}
+                contentStyle={styles.buttonContent}
                 onPress={handleDownloadAndInstall}
                 testID="update-retry-button">
                 Retry
               </Button>
               <Button
                 mode="text"
-                compact
-                textColor={theme.colors.onPrimaryContainer}
+                contentStyle={styles.buttonContent}
+                textColor={contentColor}
                 onPress={handleDismiss}
                 testID="update-dismiss-button">
                 Later
@@ -267,16 +268,16 @@ export function UpdateBanner() {
           <View style={styles.actions}>
             <Button
               mode="contained"
-              compact
               icon="download"
+              contentStyle={styles.buttonContent}
               onPress={handleDownloadAndInstall}
               testID="update-install-button">
               Download &amp; Install
             </Button>
             <Button
               mode="text"
-              compact
-              textColor={theme.colors.onPrimaryContainer}
+              contentStyle={styles.buttonContent}
+              textColor={contentColor}
               onPress={handleDismiss}
               testID="update-dismiss-button">
               Later
@@ -318,5 +319,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
     marginTop: 4,
+  },
+  buttonContent: {
+    minHeight: 48,
   },
 });

@@ -1,5 +1,14 @@
-// Mock the native module
-jest.mock('react-native/Libraries/EventEmitter/NativeEventEmitter');
+// Mock NativeEventEmitter so modules extending it (such as Keyboard used by
+// KeyboardAvoidingView) return valid removable subscriptions during unmount.
+jest.mock('react-native/Libraries/EventEmitter/NativeEventEmitter', () => {
+  return class MockNativeEventEmitter {
+    addListener = jest.fn(() => ({remove: jest.fn()}));
+    removeAllListeners = jest.fn();
+    removeSubscription = jest.fn();
+    listenerCount = jest.fn(() => 0);
+    emit = jest.fn();
+  };
+});
 
 // Reanimated 4's bundled mock pulls in the real worklets module which can't
 // initialize in jest. Manual minimal mock instead.

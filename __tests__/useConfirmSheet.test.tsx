@@ -1,5 +1,5 @@
 import React from 'react';
-import {StyleSheet} from 'react-native';
+import {BackHandler, StyleSheet} from 'react-native';
 import {render, fireEvent, act} from '@testing-library/react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {PaperProvider, MD3DarkTheme, Button} from 'react-native-paper';
@@ -11,8 +11,8 @@ const ANDROID_3_BUTTON_METRICS = {
   insets: {top: 32, left: 8, right: 8, bottom: 48},
 };
 
-function Harness() {
-  const {Sheet, showSuccess} = useConfirmSheet();
+function Harness({onConfirm}: {onConfirm?: () => void}) {
+  const {Sheet, showSuccess, showConfirm} = useConfirmSheet();
   return (
     <>
       <Button
@@ -24,6 +24,20 @@ function Harness() {
           )
         }>
         Show
+      </Button>
+      <Button
+        testID="trigger-confirm"
+        onPress={() =>
+          showConfirm({
+            title: 'Discard changes?',
+            body: 'Unsaved edits will be lost.',
+            confirmLabel: 'Discard',
+            cancelLabel: 'Keep Editing',
+            variant: 'error',
+            onConfirm: () => onConfirm?.(),
+          })
+        }>
+        Confirm
       </Button>
       {Sheet}
     </>
@@ -63,5 +77,49 @@ describe('useConfirmSheet', () => {
     expect(flattened.paddingBottom).toBe(24 + 48);
     expect(flattened.paddingLeft).toBe(24 + 8);
     expect(flattened.paddingRight).toBe(24 + 8);
+  });
+
+  it('intercepts Android BackHandler while open and supports two-action showConfirm', async () => {
+    let backCallback: (() => boolean) | undefined;
+    const removeMock = jest.fn();
+    const spy = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_event, handler) => {
+        backCallback = handler as () => boolean;
+        return {remove: removeMock};
+      });
+
+    const onConfirm = jest.fn();
+    const {getByTestId} = render(
+      <SafeAreaProvider initialMetrics={ANDROID_3_BUTTON_METRICS}>
+        <PaperProvider theme={MD3DarkTheme}>
+          <BottomSheetModalProvider>
+            <Harness onConfirm={onConfirm} />
+          </BottomSheetModalProvider>
+        </PaperProvider>
+      </SafeAreaProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.press(getByTestId('trigger-confirm'));
+    });
+
+    expect(backCallback).toBeDefined();
+    let handled = false;
+    await act(async () => {
+      handled = backCallback!();
+    });
+    expect(handled).toBe(true);
+
+    // Reopen and confirm action
+    await act(async () => {
+      fireEvent.press(getByTestId('trigger-confirm'));
+    });
+    await act(async () => {
+      fireEvent.press(getByTestId('confirm-sheet-confirm'));
+    });
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    spy.mockRestore();
   });
 });
