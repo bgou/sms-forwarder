@@ -63,16 +63,39 @@ jest.mock('react-native-reanimated', () => {
 // observable.
 jest.mock('@gorhom/bottom-sheet', () => {
   const React = require('react');
-  const passthrough = ({children}: {children: React.ReactNode}) =>
+  const {View} = require('react-native');
+  const passthrough = ({children}: {children?: React.ReactNode}) =>
     React.createElement(React.Fragment, null, children);
+  const viewWrapper = ({
+    children,
+    ...props
+  }: {
+    children?: React.ReactNode;
+    [key: string]: unknown;
+  }) => React.createElement(View, props, children);
+  const BottomSheetModal = React.forwardRef(
+    (
+      {
+        children,
+        ...props
+      }: {children?: React.ReactNode; [key: string]: unknown},
+      ref: React.Ref<unknown>,
+    ) => {
+      React.useImperativeHandle(ref, () => ({
+        present: jest.fn(),
+        dismiss: jest.fn(),
+      }));
+      return React.createElement(View, {testID: 'bottom-sheet-modal', ...props}, children);
+    },
+  );
   return {
     __esModule: true,
     default: passthrough,
     BottomSheet: passthrough,
-    BottomSheetModal: passthrough,
+    BottomSheetModal,
     BottomSheetModalProvider: passthrough,
-    BottomSheetView: passthrough,
-    BottomSheetScrollView: passthrough,
+    BottomSheetView: viewWrapper,
+    BottomSheetScrollView: viewWrapper,
     BottomSheetBackdrop: passthrough,
     useBottomSheetModal: () => ({
       dismiss: jest.fn(),

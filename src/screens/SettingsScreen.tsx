@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {View, StyleSheet, ScrollView} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {
   Appbar,
   TextInput,
@@ -29,6 +30,7 @@ const HEARTBEAT_OPTIONS = ['1', '6', '12', '24'];
 
 export function SettingsScreen({navigation}: SettingsScreenProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const {
     config,
     setConfig,
@@ -215,7 +217,14 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
       </Appbar.Header>
 
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingBottom: 24 + insets.bottom,
+            paddingLeft: 16 + insets.left,
+            paddingRight: 16 + insets.right,
+          },
+        ]}
         keyboardShouldPersistTaps="handled">
         <List.Section>
           <List.Subheader style={styles.subheader}>Email</List.Subheader>

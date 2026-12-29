@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect} from 'react';
 import {View, StyleSheet, FlatList, RefreshControl} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Appbar, Card, Text, Button, useTheme} from 'react-native-paper';
 import RNHapticFeedback from 'react-native-haptic-feedback';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -15,6 +16,7 @@ type HomeScreenProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
 export function HomeScreen({navigation}: HomeScreenProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const {
     isRunning,
     setIsRunning,
@@ -90,7 +92,7 @@ export function HomeScreen({navigation}: HomeScreenProps) {
         }
       })
       .catch(() => {
-        // Silently ignore offline / auth errors on background launch check
+        // Silently ignore network errors on background launch check
       });
     return () => {
       cancelled = true;
@@ -149,7 +151,14 @@ export function HomeScreen({navigation}: HomeScreenProps) {
             tintColor={theme.colors.primary}
           />
         }
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            paddingBottom: 32 + insets.bottom,
+            paddingLeft: 16 + insets.left,
+            paddingRight: 16 + insets.right,
+          },
+        ]}
         ListHeaderComponent={
           <View>
             <UpdateBanner />
