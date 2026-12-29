@@ -105,7 +105,6 @@ describe('HomeScreen', () => {
   it('shows non-blocking update banner on launch when a newer release is found', async () => {
     (SmsForwarder.checkForUpdate as jest.Mock).mockResolvedValueOnce({
       updateAvailable: true,
-      authRequired: false,
       currentVersionName: '1.0.3',
       currentVersionCode: 103,
       latestVersionName: '1.0.4',

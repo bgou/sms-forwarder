@@ -32,7 +32,6 @@ object AppUpdater {
 
     data class UpdateCheckResult(
         val updateAvailable: Boolean,
-        val authRequired: Boolean,
         val currentVersionName: String,
         val currentVersionCode: Long,
         val latestVersionName: String,
@@ -64,13 +63,6 @@ object AppUpdater {
             versionCode = PackageInfoCompat.getLongVersionCode(pkgInfo),
             versionName = pkgInfo.versionName ?: "1.0.0",
         )
-    }
-
-    fun resolveGithubToken(context: Context): String {
-        val prefs = context.getSharedPreferences("app_config", Context.MODE_PRIVATE)
-        val saved = prefs.getString("github_token", null)?.trim()
-        if (!saved.isNullOrEmpty()) return saved
-        return BuildConfig.GITHUB_UPDATE_TOKEN.trim()
     }
 
     fun canInstallPackages(context: Context): Boolean {
@@ -112,47 +104,25 @@ object AppUpdater {
 
     fun checkForUpdate(context: Context): UpdateCheckResult {
         val current = getAppVersion(context)
-        val token = resolveGithubToken(context)
 
         val conn = (URL(LATEST_RELEASE_URL).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", GITHUB_API_VERSION)
             setRequestProperty("User-Agent", USER_AGENT)
-            if (token.isNotEmpty()) {
-                setRequestProperty("Authorization", "Bearer $token")
-            }
             connectTimeout = 15_000
             readTimeout = 15_000
         }
 
         return try {
             val code = conn.responseCode
-            if (code == 401 || code == 403 || code == 404) {
-                if (token.isEmpty()) {
-                    return UpdateCheckResult(
-                        updateAvailable = false,
-                        authRequired = true,
-                        currentVersionName = current.versionName,
-                        currentVersionCode = current.versionCode,
-                        latestVersionName = current.versionName,
-                        latestVersionCode = null,
-                        tagName = "",
-                        releaseNotes = "",
-                        assetName = "",
-                        assetUrl = "",
-                        assetSize = 0L,
-                        assetSha256 = null,
-                        htmlUrl = "",
-                    )
-                }
+            if (code == 403 || code == 404) {
                 val errBody = conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
                 Log.w(TAG, "GitHub release check failed: HTTP $code, body=$errBody")
                 throw IllegalStateException(
                     when (code) {
-                        401 -> "GitHub token is invalid or expired (HTTP 401)."
-                        403 -> "GitHub token lacks permission or rate limit exceeded (HTTP 403)."
-                        else -> "No published release found or token lacks access to $REPO (HTTP 404)."
+                        403 -> "GitHub API rate limit exceeded. Please try again later."
+                        else -> "No published releases found yet."
                     }
                 )
             }
@@ -185,7 +155,6 @@ object AppUpdater {
             if (apkAsset == null) {
                 return UpdateCheckResult(
                     updateAvailable = false,
-                    authRequired = false,
                     currentVersionName = current.versionName,
                     currentVersionCode = current.versionCode,
                     latestVersionName = latestVersionName,
@@ -218,7 +187,6 @@ object AppUpdater {
 
             UpdateCheckResult(
                 updateAvailable = isNewer,
-                authRequired = false,
                 currentVersionName = current.versionName,
                 currentVersionCode = current.versionCode,
                 latestVersionName = latestVersionName,
@@ -243,7 +211,6 @@ object AppUpdater {
         expectedSha256: String?,
         onProgress: (bytesDownloaded: Long, totalBytes: Long, progress: Double) -> Unit,
     ): DownloadResult {
-        val token = resolveGithubToken(context)
         val updatesDir = File(context.cacheDir, UPDATES_SUBDIR).apply { mkdirs() }
 
         // Clean up any stale APK or partial downloads
@@ -261,6 +228,9 @@ object AppUpdater {
         try {
             var redirects = 0
             while (true) {
+                if (!currentUrl.protocol.equals("https", ignoreCase = true)) {
+                    throw IllegalStateException("Refusing non-HTTPS download URL.")
+                }
                 val c = (currentUrl.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     instanceFollowRedirects = false
@@ -270,9 +240,6 @@ object AppUpdater {
                     if (currentUrl.host.equals("api.github.com", ignoreCase = true)) {
                         setRequestProperty("Accept", "application/octet-stream")
                         setRequestProperty("X-GitHub-Api-Version", GITHUB_API_VERSION)
-                        if (token.isNotEmpty()) {
-                            setRequestProperty("Authorization", "Bearer $token")
-                        }
                     }
                 }
                 val code = c.responseCode

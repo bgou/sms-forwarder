@@ -1,118 +1,83 @@
 # SMS Forwarder
 
-An Android app that intercepts incoming SMS messages and forwards them to a configured email address via Brevo. Built with React Native and native Kotlin modules.
+An Android app that intercepts incoming SMS messages and forwards them verbatim to a configured email address via Brevo. Built with React Native (TypeScript) and native Kotlin modules.
 
-## Target Device
+## Download & Updates
 
-- Samsung Galaxy S24 Ultra
-- Android 16 (API 36) / One UI 8.0
+Download the latest signed `arm64-v8a` APK directly from [GitHub Releases](https://github.com/bgou/sms-forwarder/releases/latest).
+
+Once installed, the app automatically checks GitHub Releases on launch (non-blocking) and lets you download and install updates in-place directly from the app. You can also check manually under **Settings → App Updates**.
 
 ## Features
 
-- **SMS Forwarding** — Intercepts incoming SMS via BroadcastReceiver, queues and sends via Brevo
-- **Foreground Service** — Persistent service survives screen-off, Doze mode, and app backgrounding
-- **Auto-restart on Boot** — BOOT_COMPLETED receiver restarts the service after reboot
-- **Periodic Heartbeat** — WorkManager sends scheduled heartbeat emails so you know the phone is alive
-- **SMS Filters** — Forward all, whitelist (allow-only), or blacklist (block) by phone number
+- **Message-First SMS Forwarding** — Intercepts incoming SMS via BroadcastReceiver and emails the full, unmodified message at the top of the email (so OTPs and notifications are readable immediately), followed by sender/time/device metadata
+- **Foreground Service** — Persistent `specialUse` foreground service survives screen-off, Doze mode, and app backgrounding
+- **Auto-Restart** — Automatically resumes forwarding after device reboot (`BOOT_COMPLETED`) and app updates (`MY_PACKAGE_REPLACED`)
+- **In-App Self-Updater** — Non-blocking launch update banner with live download progress, SHA-256 verification, and in-place installation
+- **Periodic Heartbeat** — WorkManager sends scheduled heartbeat emails with battery level and queue status
+- **SMS Filters** — Forward all, allow-list (whitelist), or block-list (blacklist) by phone number
 - **Offline Queue** — Messages queue locally when offline and retry when connectivity returns
-- **Battery Optimization Guidance** — Prompts to disable Android + Samsung-specific battery restrictions
+- **Battery Optimization Guidance** — Prompts to disable Android and Samsung One UI battery restrictions
 
-## Prerequisites
+## Compatibility
 
+- Android 7.0+ (API 24+), targeting Android 16 (API 36)
+- Verified on Samsung Galaxy S24 Ultra (Android 16 / One UI 8.0, `arm64-v8a`)
+
+## Configuration
+
+On first launch, grant SMS and notification permissions, then open **Settings** to configure:
+
+1. **Brevo API Key** — from **SMTP & API → API keys** in your Brevo dashboard (scope: Send transactional emails)
+2. **Destination Email** — where forwarded SMS messages are sent
+3. **Sender Email** — must be a verified sender in Brevo (**Senders & IP → Senders**)
+4. **Device Name** — identifies the phone in email sender/metadata
+5. **Heartbeat Interval** — 1h, 6h, 12h, or 24h
+6. **SMS Filters** — all / allow / block by phone number
+
+## Samsung One UI Notes
+
+After setup, manually add this app to:
+**Settings → Battery → Background usage limits → Never sleeping apps**
+
+This prevents Samsung's aggressive battery management from killing the foreground service.
+
+## Development Setup
+
+### Prerequisites
 - **Node.js** >= 22.11.0
-- **JDK 17** (bundled with Android Studio)
-- **Android Studio** with Android SDK 36
-- **Brevo account** with a verified sender and API key (scope: Send transactional emails)
-
-## Environment Setup
-
-```bash
-# 1. Install Android Studio
-brew install --cask android-studio
-
-# 2. Add to ~/.zshrc
-export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-export ANDROID_HOME="$HOME/Library/Android/sdk"
-export PATH="$PATH:$ANDROID_HOME/emulator"
-export PATH="$PATH:$ANDROID_HOME/platform-tools"
-export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
-
-# 3. Reload shell
-source ~/.zshrc
-
-# 4. Accept licenses
-yes | sdkmanager --licenses
-
-# 5. Install SDK components
-sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
-  "system-images;android-36;google_apis;arm64-v8a" "emulator"
-
-# 6. Create emulator
-avdmanager create avd -n Pixel_8_API_36 \
-  -k "system-images;android-36;google_apis;arm64-v8a" -d "pixel_8"
-```
-
-## Getting Started
+- **JDK 17**
+- **Android Studio** (or standalone Android SDK with `platforms;android-36`, `build-tools;36.1.0`, `ndk;27.1.12297006`)
 
 ```bash
 # Install dependencies
 npm install
 
+# Run tests and type-check
+npm test
+npx tsc --noEmit
+
 # Start Metro bundler
 npm start
 
-# In a separate terminal, build and run on emulator
+# In a separate terminal, build and run on device/emulator
 npm run android
-
-# Run tests
-npm test
 ```
 
-## Testing
+### Signed Release Builds (Local)
+
+Provide signing credentials via environment variables (never commit keystores):
 
 ```bash
-npm test              # Run all 42 tests
-npx jest --watch      # Watch mode
-npx jest --coverage   # With coverage report
+RELEASE_STORE_FILE=/path/to/release.keystore \
+RELEASE_STORE_PASSWORD=... \
+RELEASE_KEY_ALIAS=... \
+RELEASE_KEY_PASSWORD=... \
+APP_VERSION_CODE=100 \
+APP_VERSION_NAME=1.0.0 \
+  ./android/gradlew -p android assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
-
-## Project Structure
-
-```
-App.tsx                              # Root: permissions + screen routing
-src/
-  components/                        # StatusBadge, LogItem
-  screens/                           # HomeScreen, SettingsScreen
-  native/SmsForwarderModule.ts       # TypeScript bridge to Kotlin
-  store/useAppStore.ts               # Zustand global state
-  utils/formatters.ts                # timeAgo, truncate, isValidEmail
-android/app/src/main/java/com/smsforwarder/
-  SmsReceiver.kt                     # BroadcastReceiver for SMS_RECEIVED
-  SmsForwarderService.kt             # Foreground service + queue processor
-  BootReceiver.kt                    # Auto-restart on boot
-  HeartbeatWorker.kt                 # WorkManager periodic heartbeat
-  SmsForwarderModule.kt              # React Native native bridge
-  SmsForwarderPackage.kt             # ReactPackage registration
-```
-
-## Configuration
-
-On first launch, the app requests SMS and notification permissions, then navigate to Settings to configure:
-
-1. **Brevo API Key** — from **SMTP & API → API keys** in your Brevo dashboard (scope: Send transactional emails)
-2. **Sender Email** — must be a verified sender in Brevo (**Senders & IP → Senders**)
-3. **Destination Email** — where forwarded SMS messages are sent
-4. **Device Name** — identifies the phone in email subjects
-5. **Heartbeat Interval** — 1h, 6h, 12h, or 24h
-6. **SMS Filters** — all / whitelist / blacklist with phone numbers
-
-## Samsung One UI Notes
-
-After setup, manually add this app to:
-**Settings > Battery > Background usage limits > Never sleeping apps**
-
-This prevents Samsung's aggressive battery management from killing the foreground service.
 
 ## License
 
-Private — not for redistribution.
+MIT — see [LICENSE](LICENSE).

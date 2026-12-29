@@ -116,7 +116,6 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             if (config.hasKey("fromEmail")) editor.putString("from_email", config.getString("fromEmail"))
             if (config.hasKey("deviceName")) editor.putString("device_name", config.getString("deviceName"))
             if (config.hasKey("heartbeatIntervalHours")) editor.putInt("heartbeat_interval_hours", config.getInt("heartbeatIntervalHours"))
-            if (config.hasKey("githubToken")) editor.putString("github_token", config.getString("githubToken")?.trim())
 
             editor.apply()
             promise.resolve(true)
@@ -136,7 +135,6 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
                 putString("deviceName", prefs.getString("device_name", "My Phone"))
                 putInt("heartbeatIntervalHours", prefs.getInt("heartbeat_interval_hours", 6))
                 putBoolean("forwardingEnabled", prefs.getBoolean("forwarding_enabled", false))
-                putString("githubToken", prefs.getString("github_token", ""))
             }
             promise.resolve(map)
         } catch (e: Exception) {
@@ -413,7 +411,6 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
                 val result = AppUpdater.checkForUpdate(reactApplicationContext)
                 val map = Arguments.createMap().apply {
                     putBoolean("updateAvailable", result.updateAvailable)
-                    putBoolean("authRequired", result.authRequired)
                     putString("currentVersionName", result.currentVersionName)
                     putDouble("currentVersionCode", result.currentVersionCode.toDouble())
                     putString("latestVersionName", result.latestVersionName)

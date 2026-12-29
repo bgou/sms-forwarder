@@ -201,9 +201,9 @@ describe('SettingsScreen', () => {
     expect(getByTestId('filter-list-input').props.value).toBe('+15551234567');
   });
 
-  it('renders app version and checks for updates with saved GitHub token', async () => {
+  it('renders app version and checks for updates without requiring a token', async () => {
     const {SmsForwarder} = require('../src/native/SmsForwarderModule');
-    const {getByTestId, getByText} = renderScreen(
+    const {getByTestId, getByText, queryByTestId} = renderScreen(
       <SettingsScreen navigation={navigation} route={route} />,
     );
 
@@ -211,17 +211,12 @@ describe('SettingsScreen', () => {
       expect(getByText(/Installed version: v1\.0\.3 \(build 103\)/)).toBeTruthy();
     });
 
-    await act(async () => {
-      fireEvent.changeText(getByTestId('github-token-input'), 'github_pat_123');
-    });
+    expect(queryByTestId('github-token-input')).toBeNull();
 
     await act(async () => {
       fireEvent.press(getByTestId('check-update-button'));
     });
 
-    expect(SmsForwarder.saveConfig).toHaveBeenCalledWith({
-      githubToken: 'github_pat_123',
-    });
     expect(SmsForwarder.checkForUpdate).toHaveBeenCalled();
   });
 });

@@ -24,7 +24,7 @@ npm run android     # Build and run locally on device/emulator
   - Signing secrets (`RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`) live in GitHub Actions Secrets — **never replace the keystore** or in-place Android upgrades break.
   - CI sets monotonic `APP_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))` and `APP_VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"` (or manual input).
   - Do **not** use `android-actions/setup-android@v3` (fails on removed `tools` package); invoke preinstalled `sdkmanager` under `$ANDROID_HOME/cmdline-tools` directly.
-- **In-app self-updater (`AppUpdater.kt`, `UpdateBanner.tsx`, `BootReceiver.kt`):** Checks GitHub Releases non-blockingly on launch (`versionCode` parsed from release notes with semver fallback), downloads via API asset URL dropping `Authorization` on CDN redirects, verifies SHA-256, and installs via `FileProvider` restricted to `cache/updates/` (`REQUEST_INSTALL_PACKAGES`). Private-repo auth uses Settings `githubToken` or optional CI secret `UPDATE_CHECK_TOKEN` (`BuildConfig.GITHUB_UPDATE_TOKEN`). `BootReceiver` listens to `MY_PACKAGE_REPLACED` to resume forwarding after updates.
+- **In-app self-updater (`AppUpdater.kt`, `UpdateBanner.tsx`, `BootReceiver.kt`):** Checks public GitHub Releases non-blockingly on launch (`versionCode` parsed from release notes with semver fallback), downloads over HTTPS only, verifies SHA-256, and installs via `FileProvider` restricted to `cache/updates/` (`REQUEST_INSTALL_PACKAGES`). `BootReceiver` listens to `MY_PACKAGE_REPLACED` to resume forwarding after updates.
 
 ## Conventions
 - Add regression tests for UI state and store bug fixes.

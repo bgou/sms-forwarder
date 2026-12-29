@@ -71,8 +71,7 @@ export const useAppStore = create<AppState>(set => ({
         prev.fromEmail === config.fromEmail &&
         prev.deviceName === config.deviceName &&
         prev.heartbeatIntervalHours === config.heartbeatIntervalHours &&
-        prev.forwardingEnabled === config.forwardingEnabled &&
-        (prev.githubToken ?? '') === (config.githubToken ?? '')
+        prev.forwardingEnabled === config.forwardingEnabled
       ) {
         return state;
       }

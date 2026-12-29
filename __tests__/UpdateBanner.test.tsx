@@ -7,7 +7,6 @@ import {renderScreen} from './test-utils';
 
 const MOCK_UPDATE = {
   updateAvailable: true,
-  authRequired: false,
   currentVersionName: '1.0.3',
   currentVersionCode: 103,
   latestVersionName: '1.0.4',

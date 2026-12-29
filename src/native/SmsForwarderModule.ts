@@ -15,7 +15,6 @@ export interface AppConfig {
   deviceName: string;
   heartbeatIntervalHours: number;
   forwardingEnabled: boolean;
-  githubToken?: string;
 }
 
 export interface AppVersionInfo {
@@ -25,7 +24,6 @@ export interface AppVersionInfo {
 
 export interface UpdateInfo {
   updateAvailable: boolean;
-  authRequired: boolean;
   currentVersionName: string;
   currentVersionCode: number;
   latestVersionName: string;

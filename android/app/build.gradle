@@ -79,20 +79,12 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.smsforwarder"
-    buildFeatures {
-        buildConfig true
-    }
     defaultConfig {
         applicationId "com.smsforwarder"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((System.getenv("APP_VERSION_CODE") ?: findProperty("APP_VERSION_CODE") ?: "2").toString().toInteger())
         versionName((System.getenv("APP_VERSION_NAME") ?: findProperty("APP_VERSION_NAME") ?: "1.0.0").toString())
-        def githubUpdateToken = (System.getenv("GITHUB_UPDATE_TOKEN") ?: findProperty("GITHUB_UPDATE_TOKEN") ?: "")
-            .toString()
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-        buildConfigField "String", "GITHUB_UPDATE_TOKEN", "\"${githubUpdateToken}\""
     }
     signingConfigs {
         debug {
@@ -102,11 +94,13 @@ android {
             keyPassword 'android'
         }
         release {
-            def releaseStoreFile = System.getenv("RELEASE_STORE_FILE") ?: "release.keystore"
-            storeFile file(releaseStoreFile)
-            storePassword System.getenv("RELEASE_STORE_PASSWORD") ?: ""
-            keyAlias System.getenv("RELEASE_KEY_ALIAS") ?: "sms-forwarder"
-            keyPassword System.getenv("RELEASE_KEY_PASSWORD") ?: ""
+            def releaseStoreFile = System.getenv("RELEASE_STORE_FILE") ?: findProperty("RELEASE_STORE_FILE")
+            if (releaseStoreFile) {
+                storeFile file(releaseStoreFile)
+                storePassword((System.getenv("RELEASE_STORE_PASSWORD") ?: findProperty("RELEASE_STORE_PASSWORD") ?: "").toString())
+                keyAlias((System.getenv("RELEASE_KEY_ALIAS") ?: findProperty("RELEASE_KEY_ALIAS") ?: "").toString())
+                keyPassword((System.getenv("RELEASE_KEY_PASSWORD") ?: findProperty("RELEASE_KEY_PASSWORD") ?: "").toString())
+            }
         }
     }
     buildTypes {

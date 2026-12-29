@@ -45,8 +45,6 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
   const [fromEmail, setFromEmail] = useState('');
   const [deviceName, setDeviceName] = useState('');
   const [heartbeatInterval, setHeartbeatInterval] = useState(6);
-  const [githubToken, setGithubToken] = useState('');
-  const [showGithubToken, setShowGithubToken] = useState(false);
   const [appVersion, setAppVersion] = useState<AppVersionInfo | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -68,7 +66,6 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
       setFromEmail(config.fromEmail);
       setDeviceName(config.deviceName);
       setHeartbeatInterval(config.heartbeatIntervalHours);
-      setGithubToken(config.githubToken ?? '');
     }
   }, [config]);
 
@@ -104,7 +101,6 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
         fromEmail,
         deviceName: deviceName || 'My Phone',
         heartbeatIntervalHours: heartbeatInterval,
-        githubToken,
       };
       await SmsForwarder.saveConfig(newConfig);
       const running = await SmsForwarder.isServiceRunning();
@@ -118,7 +114,6 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
       setFromEmail(updated.fromEmail);
       setDeviceName(updated.deviceName);
       setHeartbeatInterval(updated.heartbeatIntervalHours);
-      setGithubToken(updated.githubToken ?? '');
       showSuccess('Saved', 'Configuration saved successfully.');
     } catch (_e) {
       showError('Error', 'Failed to save configuration.');
@@ -131,7 +126,6 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
     fromEmail,
     deviceName,
     heartbeatInterval,
-    githubToken,
     setConfig,
     showSuccess,
     showError,
@@ -185,17 +179,8 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
     RNHapticFeedback.trigger('impactLight');
     setIsCheckingUpdate(true);
     try {
-      await SmsForwarder.saveConfig({githubToken});
-      const updatedConfig = await SmsForwarder.getConfig();
-      setConfig(updatedConfig);
-
       const info = await SmsForwarder.checkForUpdate();
-      if (info.authRequired) {
-        showError(
-          'GitHub Token Required',
-          'Paste a fine-grained GitHub PAT with Contents: Read-only access to bgou/sms-forwarder, then tap Check for Updates again.',
-        );
-      } else if (info.updateAvailable) {
+      if (info.updateAvailable) {
         setAvailableUpdate(info);
         setUpdateDismissed(false);
         setUpdateStatus('idle');
@@ -213,9 +198,7 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
       setIsCheckingUpdate(false);
     }
   }, [
-    githubToken,
     setAvailableUpdate,
-    setConfig,
     setUpdateDismissed,
     setUpdateError,
     setUpdateStatus,
@@ -418,31 +401,6 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
             </Text>
           )}
           <UpdateBanner />
-          <TextInput
-            mode="outlined"
-            label="GitHub Token (private repo updates)"
-            value={githubToken}
-            onChangeText={setGithubToken}
-            placeholder="github_pat_xxxxx..."
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry={!showGithubToken}
-            right={
-              <TextInput.Icon
-                icon={showGithubToken ? 'eye-off' : 'eye'}
-                onPress={() => setShowGithubToken(v => !v)}
-              />
-            }
-            style={styles.input}
-            testID="github-token-input"
-          />
-          <HelperText
-            type="info"
-            visible
-            style={[styles.hint, {color: theme.colors.onSurfaceVariant}]}>
-            Fine-grained GitHub PAT with Contents: Read-only access to
-            bgou/sms-forwarder. Enables automatic update checks on launch.
-          </HelperText>
           <Button
             mode="contained-tonal"
             icon="update"

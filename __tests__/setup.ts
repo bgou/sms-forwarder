@@ -102,7 +102,6 @@ jest.mock('../src/native/SmsForwarderModule', () => {
       deviceName: 'My Phone',
       heartbeatIntervalHours: 6,
       forwardingEnabled: false,
-      githubToken: '',
     }),
     getDeliveryLog: jest.fn().mockResolvedValue([]),
     getPendingCount: jest.fn().mockResolvedValue(0),
@@ -125,7 +124,6 @@ jest.mock('../src/native/SmsForwarderModule', () => {
     }),
     checkForUpdate: jest.fn().mockResolvedValue({
       updateAvailable: false,
-      authRequired: false,
       currentVersionName: '1.0.3',
       currentVersionCode: 103,
       latestVersionName: '1.0.3',
