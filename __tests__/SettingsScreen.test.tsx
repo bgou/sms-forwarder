@@ -246,4 +246,17 @@ describe('SettingsScreen', () => {
 
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
+
+  it('requests Quick Settings Tile when Add Quick Settings Tile button is pressed', async () => {
+    const {SmsForwarder} = require('../src/native/SmsForwarderModule');
+    const {getByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
+
+    await act(async () => {
+      fireEvent.press(getByTestId('add-quick-tile-button'));
+    });
+
+    expect(SmsForwarder.requestAddQuickSettingsTile).toHaveBeenCalled();
+  });
 });

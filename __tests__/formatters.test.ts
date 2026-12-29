@@ -1,4 +1,10 @@
-import {timeAgo, truncate, isValidEmail} from '../src/utils/formatters';
+import {
+  timeAgo,
+  truncate,
+  isValidEmail,
+  getDateGroupLabel,
+  countSentToday,
+} from '../src/utils/formatters';
 
 describe('timeAgo', () => {
   it('returns "just now" for recent timestamps', () => {
@@ -57,5 +63,29 @@ describe('isValidEmail', () => {
     expect(isValidEmail('@domain.com')).toBe(false);
     expect(isValidEmail('user@')).toBe(false);
     expect(isValidEmail('user @domain.com')).toBe(false);
+  });
+});
+
+describe('getDateGroupLabel and countSentToday', () => {
+  const now = new Date(2026, 11, 28, 15, 0, 0);
+
+  it('classifies Today, Yesterday, and Earlier timestamps', () => {
+    expect(getDateGroupLabel('2026-12-28 08:15:00', now)).toBe('Today');
+    expect(getDateGroupLabel('2026-12-27 22:45:00', now)).toBe('Yesterday');
+    expect(getDateGroupLabel('2026-12-25 12:00:00', now)).toBe('Earlier');
+  });
+
+  it('counts only sent entries logged today', () => {
+    expect(
+      countSentToday(
+        [
+          {status: 'sent', loggedAt: '2026-12-28 09:00:00'},
+          {status: 'failed', loggedAt: '2026-12-28 10:00:00'},
+          {status: 'sent', loggedAt: '2026-12-27 18:00:00'},
+          {status: 'sent', loggedAt: '2026-12-28 14:30:00'},
+        ],
+        now,
+      ),
+    ).toBe(2);
   });
 });

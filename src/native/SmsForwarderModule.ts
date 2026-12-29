@@ -78,6 +78,22 @@ export interface DynamicColors {
   outline: string;
 }
 
+export interface ReadinessStatus {
+  isConfigured: boolean;
+  hasSmsPermission: boolean;
+  hasNotificationPermission: boolean;
+  batteryOptDisabled: boolean;
+  neverSleepingConfirmed: boolean;
+  isSamsungDevice: boolean;
+}
+
+export type QuickTileRequestResult =
+  | 'added'
+  | 'already_added'
+  | 'denied'
+  | 'unsupported'
+  | 'error';
+
 export const SmsForwarder = {
   startService: (): Promise<boolean> => SmsForwarderModule.startService(),
   stopService: (): Promise<boolean> => SmsForwarderModule.stopService(),
@@ -93,6 +109,8 @@ export const SmsForwarder = {
   getDeliveryLog: (): Promise<DeliveryLogEntry[]> =>
     SmsForwarderModule.getDeliveryLog(),
   getPendingCount: (): Promise<number> => SmsForwarderModule.getPendingCount(),
+  retryPendingQueue: (): Promise<boolean> =>
+    SmsForwarderModule.retryPendingQueue(),
 
   simulateIncomingSms: (
     sender: string,
@@ -120,6 +138,15 @@ export const SmsForwarder = {
     SmsForwarderModule.isBatteryOptimizationDisabled(),
   requestDisableBatteryOptimization: (): void =>
     SmsForwarderModule.requestDisableBatteryOptimization(),
+  openAppBatterySettings: (): void =>
+    SmsForwarderModule.openAppBatterySettings(),
+
+  getReadinessStatus: (): Promise<ReadinessStatus> =>
+    SmsForwarderModule.getReadinessStatus(),
+  setNeverSleepingConfirmed: (confirmed: boolean): Promise<boolean> =>
+    SmsForwarderModule.setNeverSleepingConfirmed(confirmed),
+  requestAddQuickSettingsTile: (): Promise<QuickTileRequestResult> =>
+    SmsForwarderModule.requestAddQuickSettingsTile(),
 
   getAppVersion: (): Promise<AppVersionInfo> =>
     SmsForwarderModule.getAppVersion(),

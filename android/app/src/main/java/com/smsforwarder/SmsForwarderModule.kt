@@ -1,12 +1,18 @@
 package com.smsforwarder
 
+import android.Manifest
+import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -21,12 +27,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.Constraints
-import androidx.work.NetworkType
 
 class SmsForwarderModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
@@ -42,6 +42,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
             prefs.edit().putBoolean("forwarding_enabled", true).apply()
             SmsForwarderService.start(reactApplicationContext)
+            ForwarderTileService.requestTileUpdate(reactApplicationContext)
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("START_ERROR", e.message)
@@ -54,6 +55,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
             prefs.edit().putBoolean("forwarding_enabled", false).apply()
             SmsForwarderService.stop(reactApplicationContext)
+            ForwarderTileService.requestTileUpdate(reactApplicationContext)
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("STOP_ERROR", e.message)
@@ -141,6 +143,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             if (config.hasKey("heartbeatIntervalHours")) editor.putInt("heartbeat_interval_hours", config.getInt("heartbeatIntervalHours"))
 
             editor.apply()
+            ForwarderTileService.requestTileUpdate(reactApplicationContext)
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("CONFIG_ERROR", e.message)
@@ -333,26 +336,7 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun scheduleHeartbeat(promise: Promise) {
         try {
-            val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
-            val intervalHours = prefs.getInt("heartbeat_interval_hours", 6).toLong()
-
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-
-            val heartbeatRequest = PeriodicWorkRequestBuilder<HeartbeatWorker>(
-                intervalHours, TimeUnit.HOURS
-            )
-                .setConstraints(constraints)
-                .build()
-
-            WorkManager.getInstance(reactApplicationContext)
-                .enqueueUniquePeriodicWork(
-                    "heartbeat",
-                    ExistingPeriodicWorkPolicy.UPDATE,
-                    heartbeatRequest
-                )
-
+            HeartbeatScheduler.schedule(reactApplicationContext)
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("HEARTBEAT_ERROR", e.message)
@@ -362,11 +346,20 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun cancelHeartbeat(promise: Promise) {
         try {
-            WorkManager.getInstance(reactApplicationContext)
-                .cancelUniqueWork("heartbeat")
+            HeartbeatScheduler.cancel(reactApplicationContext)
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("HEARTBEAT_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun retryPendingQueue(promise: Promise) {
+        try {
+            SmsForwarderService.start(reactApplicationContext)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("RETRY_ERROR", e.message)
         }
     }
 
@@ -411,6 +404,97 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         reactApplicationContext.startActivity(intent)
+    }
+
+    @ReactMethod
+    fun openAppBatterySettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:${reactApplicationContext.packageName}")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        reactApplicationContext.startActivity(intent)
+    }
+
+    @ReactMethod
+    fun getReadinessStatus(promise: Promise) {
+        try {
+            val ctx = reactApplicationContext
+            val prefs = ctx.getSharedPreferences("app_config", Context.MODE_PRIVATE)
+            val apiKey = prefs.getString("brevo_api_key", "") ?: ""
+            val toEmail = prefs.getString("to_email", "") ?: ""
+            val fromEmail = prefs.getString("from_email", "") ?: ""
+            val isConfigured = apiKey.isNotBlank() && toEmail.isNotBlank() && fromEmail.isNotBlank()
+
+            val hasSms =
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+
+            val hasNotifications = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            } else {
+                true
+            }
+
+            val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val batteryOptDisabled = pm.isIgnoringBatteryOptimizations(ctx.packageName)
+            val neverSleepingConfirmed = prefs.getBoolean("never_sleeping_confirmed", false)
+            val isSamsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+
+            val map = Arguments.createMap().apply {
+                putBoolean("isConfigured", isConfigured)
+                putBoolean("hasSmsPermission", hasSms)
+                putBoolean("hasNotificationPermission", hasNotifications)
+                putBoolean("batteryOptDisabled", batteryOptDisabled)
+                putBoolean("neverSleepingConfirmed", neverSleepingConfirmed)
+                putBoolean("isSamsungDevice", isSamsung)
+            }
+            promise.resolve(map)
+        } catch (e: Exception) {
+            promise.reject("READINESS_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun setNeverSleepingConfirmed(confirmed: Boolean, promise: Promise) {
+        try {
+            val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
+            prefs.edit().putBoolean("never_sleeping_confirmed", confirmed).apply()
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("PREF_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun requestAddQuickSettingsTile(promise: Promise) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            promise.resolve("unsupported")
+            return
+        }
+        try {
+            val ctx = reactApplicationContext
+            val statusBarManager = ctx.getSystemService(StatusBarManager::class.java)
+            if (statusBarManager == null) {
+                promise.resolve("unsupported")
+                return
+            }
+            statusBarManager.requestAddTileService(
+                ComponentName(ctx, ForwarderTileService::class.java),
+                "SMS Relay",
+                Icon.createWithResource(ctx, R.drawable.ic_stat_sms_forwarder),
+                ctx.mainExecutor,
+            ) { resultCode ->
+                val outcome = when (resultCode) {
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "added"
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "already_added"
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> "denied"
+                    else -> "error"
+                }
+                promise.resolve(outcome)
+            }
+        } catch (e: Exception) {
+            promise.reject("QS_TILE_ERROR", e.message ?: "Failed to request Quick Settings tile")
+        }
     }
 
     @ReactMethod

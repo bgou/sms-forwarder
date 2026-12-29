@@ -31,6 +31,53 @@ export function truncate(str: string, maxLength: number): string {
   return str.slice(0, maxLength - 3) + '...';
 }
 
+function parseLocalDate(dateString: string): Date | null {
+  const normalized = dateString.includes('T')
+    ? dateString
+    : dateString.replace(' ', 'T');
+  const parsed = new Date(normalized);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return parsed;
+}
+
+export function getDateGroupLabel(
+  dateString: string,
+  now: Date = new Date(),
+): 'Today' | 'Yesterday' | 'Earlier' {
+  const parsed = parseLocalDate(dateString);
+  if (!parsed) {
+    return 'Earlier';
+  }
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  );
+  const startOfYesterday = new Date(startOfToday);
+  startOfYesterday.setDate(startOfToday.getDate() - 1);
+
+  if (parsed >= startOfToday) {
+    return 'Today';
+  }
+  if (parsed >= startOfYesterday) {
+    return 'Yesterday';
+  }
+  return 'Earlier';
+}
+
+export function countSentToday(
+  entries: Array<{status: 'sent' | 'failed'; loggedAt: string}>,
+  now: Date = new Date(),
+): number {
+  return entries.filter(
+    entry =>
+      entry.status === 'sent' &&
+      getDateGroupLabel(entry.loggedAt, now) === 'Today',
+  ).length;
+}
+
 export function isValidEmail(email: string): boolean {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(email);

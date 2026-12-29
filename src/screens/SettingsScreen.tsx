@@ -14,7 +14,6 @@ import {
   Card,
   HelperText,
   Icon,
-  List,
   SegmentedButtons,
   Text,
   TextInput,
@@ -324,6 +323,34 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
     showSuccess,
   ]);
 
+  const handleRequestQuickTile = useCallback(async () => {
+    RNHapticFeedback.trigger('impactLight');
+    try {
+      const result = await SmsForwarder.requestAddQuickSettingsTile();
+      if (result === 'added') {
+        showSuccess(
+          'Quick Tile Added',
+          'You can now toggle SMS Relay directly from Quick Settings.',
+        );
+      } else if (result === 'already_added') {
+        showSuccess(
+          'Already Pinned',
+          'The SMS Relay tile is already in your Quick Settings panel.',
+        );
+      } else if (result === 'unsupported') {
+        showError(
+          'Not Supported',
+          'Quick tile prompts require Android 13 or newer. You can still add SMS Relay manually from Quick Settings edit mode.',
+        );
+      }
+    } catch (e: any) {
+      showError(
+        'Quick Tile Error',
+        e?.message || 'Could not open Quick Settings tile prompt.',
+      );
+    }
+  }, [showError, showSuccess]);
+
   return (
     <View
       style={[styles.container, {backgroundColor: theme.colors.background}]}>
@@ -339,244 +366,335 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
           contentContainerStyle={[
             styles.scroll,
             {
-              paddingBottom: 24 + insets.bottom,
+              paddingBottom: 28 + insets.bottom,
               paddingLeft: 16 + insets.left,
               paddingRight: 16 + insets.right,
             },
           ]}
           keyboardShouldPersistTaps="handled">
           <View style={styles.adaptiveColumn}>
-            <List.Section>
-              <List.Subheader style={styles.subheader}>Email</List.Subheader>
-              <TextInput
-                mode="outlined"
-                label="Brevo API Key"
-                value={brevoApiKey}
-                onChangeText={setBrevoApiKey}
-                placeholder="xkeysib-xxxxx..."
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry={!showApiKey}
-                returnKeyType="next"
-                onSubmitEditing={() => toEmailRef.current?.focus()}
-                right={
-                  <TextInput.Icon
-                    icon={showApiKey ? 'eye-off' : 'eye'}
-                    accessibilityLabel={
-                      showApiKey ? 'Hide Brevo API key' : 'Show Brevo API key'
-                    }
-                    onPress={() => setShowApiKey(v => !v)}
-                  />
-                }
-                style={styles.input}
-                testID="brevo-input"
-              />
-              <TextInput
-                ref={toEmailRef}
-                mode="outlined"
-                label="Destination Email"
-                value={toEmail}
-                onChangeText={setToEmail}
-                placeholder="you@example.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="next"
-                onSubmitEditing={() => fromEmailRef.current?.focus()}
-                style={styles.input}
-                testID="to-email-input"
-              />
-              <TextInput
-                ref={fromEmailRef}
-                mode="outlined"
-                label="Sender Email (Brevo verified)"
-                value={fromEmail}
-                onChangeText={setFromEmail}
-                placeholder="sms-forwarder@yourdomain.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="next"
-                onSubmitEditing={() => deviceNameRef.current?.focus()}
-                style={styles.input}
-                testID="from-email-input"
-              />
-              <TextInput
-                ref={deviceNameRef}
-                mode="outlined"
-                label="Device Name"
-                value={deviceName}
-                onChangeText={setDeviceName}
-                placeholder="My Phone"
-                returnKeyType="done"
-                style={styles.input}
-                testID="device-name-input"
-              />
-            </List.Section>
-
-            <List.Section>
-              <List.Subheader style={styles.subheader}>Heartbeat</List.Subheader>
-              <SegmentedButtons
-                value={String(heartbeatInterval)}
-                onValueChange={v => setHeartbeatInterval(Number(v))}
-                buttons={HEARTBEAT_OPTIONS.map(h => ({
-                  value: h,
-                  label: `${h}h`,
-                  testID: `heartbeat-${h}h`,
-                }))}
-                style={styles.segmented}
-              />
-            </List.Section>
-
-            <View style={styles.actions}>
-              <Button
-                mode="contained"
-                onPress={handleSave}
-                loading={isSaving}
-                disabled={isSaving}
-                style={styles.action}
-                contentStyle={styles.actionContent}
-                testID="save-button">
-                Save Configuration
-              </Button>
-              <Button
-                mode="contained-tonal"
-                onPress={handleTestEmail}
-                loading={isTesting}
-                disabled={isTesting}
-                icon="email-fast-outline"
-                style={styles.action}
-                contentStyle={styles.actionContent}
-                testID="test-email-button">
-                Send Test Email
-              </Button>
-              <Button
-                mode="outlined"
-                onPress={handleSimulateSms}
-                loading={isSimulating}
-                disabled={isSimulating}
-                icon="message-text-outline"
-                style={styles.action}
-                contentStyle={styles.actionContent}
-                testID="simulate-sms-button">
-                Simulate Incoming SMS
-              </Button>
-            </View>
-
-            <List.Section>
-              <List.Subheader style={styles.subheader}>SMS Filters</List.Subheader>
-              <SegmentedButtons
-                value={filterMode}
-                onValueChange={v => setFilterMode(v as any)}
-                buttons={[
-                  {value: 'all', label: 'All', testID: 'filter-all'},
-                  {value: 'whitelist', label: 'Allow', testID: 'filter-whitelist'},
-                  {value: 'blacklist', label: 'Block', testID: 'filter-blacklist'},
-                ]}
-                style={styles.segmented}
-              />
-              {filterMode !== 'all' && (
+            {/* Email & Brevo Configuration Card */}
+            <Text
+              variant="labelLarge"
+              style={[
+                styles.sectionLabel,
+                {color: theme.colors.onSurfaceVariant},
+              ]}>
+              EMAIL &amp; BREVO
+            </Text>
+            <Card
+              mode="contained"
+              style={[
+                styles.sectionCard,
+                {backgroundColor: theme.colors.surface},
+              ]}>
+              <Card.Content style={styles.sectionCardContent}>
                 <TextInput
                   mode="outlined"
-                  label="Phone numbers (one per line)"
-                  value={filterListText}
-                  onChangeText={setFilterListText}
-                  placeholder={'+15550100\n+15559999'}
-                  multiline
-                  style={[styles.input, styles.multiline]}
-                  testID="filter-list-input"
-                />
-              )}
-              <Button
-                mode="contained"
-                onPress={handleSaveFilters}
-                loading={isFilterSaving}
-                disabled={isFilterSaving}
-                style={styles.action}
-                contentStyle={styles.actionContent}
-                testID="save-filters-button">
-                Save Filters
-              </Button>
-            </List.Section>
-
-            <List.Section>
-              <List.Subheader style={styles.subheader}>
-                Battery Optimization
-              </List.Subheader>
-              {batteryOptDisabled ? (
-                <Card
-                  mode="contained"
-                  accessible
-                  accessibilityRole="text"
-                  style={[
-                    styles.statusCard,
-                    {backgroundColor: theme.colors.primaryContainer},
-                  ]}
-                  testID="battery-opt-status-card">
-                  <Card.Content style={styles.statusCardContent}>
-                    <Icon
-                      source="check-circle-outline"
-                      size={22}
-                      color={theme.colors.onPrimaryContainer}
+                  label="Brevo API Key"
+                  value={brevoApiKey}
+                  onChangeText={setBrevoApiKey}
+                  placeholder="xkeysib-xxxxx..."
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry={!showApiKey}
+                  returnKeyType="next"
+                  onSubmitEditing={() => toEmailRef.current?.focus()}
+                  right={
+                    <TextInput.Icon
+                      icon={showApiKey ? 'eye-off' : 'eye'}
+                      accessibilityLabel={
+                        showApiKey ? 'Hide Brevo API key' : 'Show Brevo API key'
+                      }
+                      onPress={() => setShowApiKey(v => !v)}
                     />
-                    <Text
-                      variant="bodyMedium"
-                      style={[
-                        styles.statusCardText,
-                        {color: theme.colors.onPrimaryContainer},
-                      ]}>
-                      Battery optimization is disabled for this app.
-                    </Text>
-                  </Card.Content>
-                </Card>
-              ) : (
+                  }
+                  style={styles.input}
+                  testID="brevo-input"
+                />
+                <TextInput
+                  ref={toEmailRef}
+                  mode="outlined"
+                  label="Destination Email"
+                  value={toEmail}
+                  onChangeText={setToEmail}
+                  placeholder="you@example.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="next"
+                  onSubmitEditing={() => fromEmailRef.current?.focus()}
+                  style={styles.input}
+                  testID="to-email-input"
+                />
+                <TextInput
+                  ref={fromEmailRef}
+                  mode="outlined"
+                  label="Sender Email (Brevo verified)"
+                  value={fromEmail}
+                  onChangeText={setFromEmail}
+                  placeholder="sms-forwarder@yourdomain.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="next"
+                  onSubmitEditing={() => deviceNameRef.current?.focus()}
+                  style={styles.input}
+                  testID="from-email-input"
+                />
+                <TextInput
+                  ref={deviceNameRef}
+                  mode="outlined"
+                  label="Device Name"
+                  value={deviceName}
+                  onChangeText={setDeviceName}
+                  placeholder="My Phone"
+                  returnKeyType="done"
+                  style={styles.input}
+                  testID="device-name-input"
+                />
+
+                <Text
+                  variant="labelMedium"
+                  style={[
+                    styles.innerLabel,
+                    {color: theme.colors.onSurfaceVariant},
+                  ]}>
+                  Heartbeat Interval
+                </Text>
+                <SegmentedButtons
+                  value={String(heartbeatInterval)}
+                  onValueChange={v => setHeartbeatInterval(Number(v))}
+                  buttons={HEARTBEAT_OPTIONS.map(h => ({
+                    value: h,
+                    label: `${h}h`,
+                    testID: `heartbeat-${h}h`,
+                  }))}
+                  style={styles.segmented}
+                />
+
                 <Button
-                  mode="contained-tonal"
-                  icon="battery-alert"
-                  onPress={SmsForwarder.requestDisableBatteryOptimization}
+                  mode="contained"
+                  onPress={handleSave}
+                  loading={isSaving}
+                  disabled={isSaving}
                   style={styles.action}
                   contentStyle={styles.actionContent}
-                  testID="battery-opt-button">
-                  Disable Battery Optimization
+                  testID="save-button">
+                  Save Configuration
                 </Button>
-              )}
-              <HelperText
-                type="info"
-                visible
-                style={[styles.hint, {color: theme.colors.onSurfaceVariant}]}>
-                On Samsung devices, also go to Settings &gt; Battery &gt;
-                Background usage limits &gt; Never sleeping apps and add SMS
-                Forwarder.
-              </HelperText>
-            </List.Section>
+              </Card.Content>
+            </Card>
 
-            <List.Section>
-              <List.Subheader style={styles.subheader}>App Updates</List.Subheader>
-              {appVersion && (
-                <Text
-                  variant="bodySmall"
-                  style={[
-                    styles.versionText,
-                    {color: theme.colors.onSurfaceVariant},
+            {/* Diagnostics Card */}
+            <Text
+              variant="labelLarge"
+              style={[
+                styles.sectionLabel,
+                {color: theme.colors.onSurfaceVariant},
+              ]}>
+              DIAGNOSTICS
+            </Text>
+            <Card
+              mode="contained"
+              style={[
+                styles.sectionCard,
+                {backgroundColor: theme.colors.surface},
+              ]}>
+              <Card.Content style={styles.sectionCardContent}>
+                <Button
+                  mode="contained-tonal"
+                  onPress={handleTestEmail}
+                  loading={isTesting}
+                  disabled={isTesting}
+                  icon="email-fast-outline"
+                  style={styles.action}
+                  contentStyle={styles.actionContent}
+                  testID="test-email-button">
+                  Send Test Email
+                </Button>
+                <Button
+                  mode="outlined"
+                  onPress={handleSimulateSms}
+                  loading={isSimulating}
+                  disabled={isSimulating}
+                  icon="message-text-outline"
+                  style={styles.action}
+                  contentStyle={styles.actionContent}
+                  testID="simulate-sms-button">
+                  Simulate Incoming SMS
+                </Button>
+              </Card.Content>
+            </Card>
+
+            {/* SMS Filters Card */}
+            <Text
+              variant="labelLarge"
+              style={[
+                styles.sectionLabel,
+                {color: theme.colors.onSurfaceVariant},
+              ]}>
+              SMS FILTERS
+            </Text>
+            <Card
+              mode="contained"
+              style={[
+                styles.sectionCard,
+                {backgroundColor: theme.colors.surface},
+              ]}>
+              <Card.Content style={styles.sectionCardContent}>
+                <SegmentedButtons
+                  value={filterMode}
+                  onValueChange={v => setFilterMode(v as any)}
+                  buttons={[
+                    {value: 'all', label: 'All', testID: 'filter-all'},
+                    {value: 'whitelist', label: 'Allow', testID: 'filter-whitelist'},
+                    {value: 'blacklist', label: 'Block', testID: 'filter-blacklist'},
                   ]}
-                  testID="app-version-text">
-                  Installed version: v{appVersion.versionName} (build{' '}
-                  {appVersion.versionCode})
-                </Text>
-              )}
-              <UpdateBanner />
-              <Button
-                mode="contained-tonal"
-                icon="update"
-                onPress={handleCheckForUpdates}
-                loading={isCheckingUpdate}
-                disabled={isCheckingUpdate}
-                style={styles.action}
-                contentStyle={styles.actionContent}
-                testID="check-update-button">
-                Check for Updates
-              </Button>
-            </List.Section>
+                  style={styles.segmented}
+                />
+                {filterMode !== 'all' && (
+                  <TextInput
+                    mode="outlined"
+                    label="Phone numbers (one per line)"
+                    value={filterListText}
+                    onChangeText={setFilterListText}
+                    placeholder={'+15550100\n+15559999'}
+                    multiline
+                    style={[styles.input, styles.multiline]}
+                    testID="filter-list-input"
+                  />
+                )}
+                <Button
+                  mode="contained"
+                  onPress={handleSaveFilters}
+                  loading={isFilterSaving}
+                  disabled={isFilterSaving}
+                  style={styles.action}
+                  contentStyle={styles.actionContent}
+                  testID="save-filters-button">
+                  Save Filters
+                </Button>
+              </Card.Content>
+            </Card>
+
+            {/* Reliability & OS Controls Card */}
+            <Text
+              variant="labelLarge"
+              style={[
+                styles.sectionLabel,
+                {color: theme.colors.onSurfaceVariant},
+              ]}>
+              RELIABILITY &amp; SYSTEM CONTROLS
+            </Text>
+            <Card
+              mode="contained"
+              style={[
+                styles.sectionCard,
+                {backgroundColor: theme.colors.surface},
+              ]}>
+              <Card.Content style={styles.sectionCardContent}>
+                {batteryOptDisabled ? (
+                  <Card
+                    mode="contained"
+                    accessible
+                    accessibilityRole="text"
+                    style={[
+                      styles.statusCard,
+                      {backgroundColor: theme.colors.primaryContainer},
+                    ]}
+                    testID="battery-opt-status-card">
+                    <Card.Content style={styles.statusCardContent}>
+                      <Icon
+                        source="check-circle-outline"
+                        size={22}
+                        color={theme.colors.onPrimaryContainer}
+                      />
+                      <Text
+                        variant="bodyMedium"
+                        style={[
+                          styles.statusCardText,
+                          {color: theme.colors.onPrimaryContainer},
+                        ]}>
+                        Battery optimization is disabled for this app.
+                      </Text>
+                    </Card.Content>
+                  </Card>
+                ) : (
+                  <Button
+                    mode="contained-tonal"
+                    icon="battery-alert"
+                    onPress={SmsForwarder.requestDisableBatteryOptimization}
+                    style={styles.action}
+                    contentStyle={styles.actionContent}
+                    testID="battery-opt-button">
+                    Disable Battery Optimization
+                  </Button>
+                )}
+
+                <Button
+                  mode="outlined"
+                  icon="view-grid-plus-outline"
+                  onPress={handleRequestQuickTile}
+                  style={styles.action}
+                  contentStyle={styles.actionContent}
+                  testID="add-quick-tile-button">
+                  Add Quick Settings Tile
+                </Button>
+
+                <HelperText
+                  type="info"
+                  visible
+                  style={[styles.hint, {color: theme.colors.onSurfaceVariant}]}>
+                  On Samsung devices, also go to Settings &gt; Battery &gt;
+                  Background usage limits &gt; Never sleeping apps and add SMS
+                  Forwarder.
+                </HelperText>
+              </Card.Content>
+            </Card>
+
+            {/* App Updates Card */}
+            <Text
+              variant="labelLarge"
+              style={[
+                styles.sectionLabel,
+                {color: theme.colors.onSurfaceVariant},
+              ]}>
+              APP UPDATES
+            </Text>
+            <Card
+              mode="contained"
+              style={[
+                styles.sectionCard,
+                {backgroundColor: theme.colors.surface},
+              ]}>
+              <Card.Content style={styles.sectionCardContent}>
+                {appVersion && (
+                  <Text
+                    variant="bodySmall"
+                    style={[
+                      styles.versionText,
+                      {color: theme.colors.onSurfaceVariant},
+                    ]}
+                    testID="app-version-text">
+                    Installed version: v{appVersion.versionName} (build{' '}
+                    {appVersion.versionCode})
+                  </Text>
+                )}
+                <UpdateBanner />
+                <Button
+                  mode="contained-tonal"
+                  icon="update"
+                  onPress={handleCheckForUpdates}
+                  loading={isCheckingUpdate}
+                  disabled={isCheckingUpdate}
+                  style={styles.action}
+                  contentStyle={styles.actionContent}
+                  testID="check-update-button">
+                  Check for Updates
+                </Button>
+              </Card.Content>
+            </Card>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -591,61 +709,66 @@ const styles = StyleSheet.create({
   appbarTitle: {fontWeight: '700'},
   scroll: {
     paddingHorizontal: 16,
-    paddingBottom: 24,
+    paddingTop: 8,
+    paddingBottom: 28,
   },
   adaptiveColumn: {
     width: '100%',
     maxWidth: 680,
     alignSelf: 'center',
   },
-  subheader: {
+  sectionLabel: {
     fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    fontSize: 12,
+    letterSpacing: 0.8,
+    marginTop: 8,
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  sectionCard: {
+    borderRadius: 22,
+    marginBottom: 12,
+  },
+  sectionCardContent: {
+    paddingVertical: 14,
+    gap: 10,
+  },
+  innerLabel: {
+    fontWeight: '600',
+    marginTop: 4,
   },
   input: {
-    marginVertical: 6,
+    marginVertical: 2,
   },
   multiline: {
     minHeight: 100,
   },
   segmented: {
-    marginHorizontal: 12,
-    marginVertical: 4,
-  },
-  actions: {
-    gap: 8,
-    marginTop: 4,
+    marginVertical: 2,
   },
   action: {
     borderRadius: 999,
-    marginHorizontal: 12,
   },
   actionContent: {
     minHeight: 48,
     paddingVertical: 6,
   },
   statusCard: {
-    marginHorizontal: 12,
-    marginBottom: 4,
     borderRadius: 16,
   },
   statusCardContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 14,
+    paddingVertical: 12,
   },
   statusCardText: {
     flex: 1,
     fontWeight: '500',
   },
   hint: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 2,
   },
   versionText: {
-    paddingHorizontal: 16,
-    marginBottom: 8,
+    paddingHorizontal: 2,
   },
 });

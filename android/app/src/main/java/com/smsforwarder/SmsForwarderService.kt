@@ -28,6 +28,8 @@ class SmsForwarderService : Service() {
         const val NOTIFICATION_ID = 1
         private const val PROCESS_INTERVAL_MS = 10_000L
         private const val ACTION_PROCESS_QUEUE = "com.smsforwarder.PROCESS_QUEUE"
+        const val ACTION_PAUSE_FROM_NOTIFICATION = "com.smsforwarder.PAUSE_FROM_NOTIFICATION"
+        const val ACTION_SEND_TEST_FROM_NOTIFICATION = "com.smsforwarder.SEND_TEST_FROM_NOTIFICATION"
 
         fun start(context: Context) {
             val intent = Intent(context, SmsForwarderService::class.java)
@@ -68,16 +70,33 @@ class SmsForwarderService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d(TAG, "onStartCommand, action=${intent?.action}")
-        startForeground(NOTIFICATION_ID, buildNotification("SMS Forwarder is active"))
+        val action = intent?.action
+        Log.d(TAG, "onStartCommand, action=$action")
+
+        if (action == ACTION_PAUSE_FROM_NOTIFICATION) {
+            val configPrefs = getSharedPreferences("app_config", MODE_PRIVATE)
+            configPrefs.edit().putBoolean("forwarding_enabled", false).apply()
+            HeartbeatScheduler.cancel(this)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            ForwarderTileService.requestTileUpdate(this)
+            return START_NOT_STICKY
+        }
+
+        startForeground(NOTIFICATION_ID, buildNotification(buildDefaultStatusText()))
 
         if (!isRunning) {
             isRunning = true
             scheduleAlarm()
         }
+        ForwarderTileService.requestTileUpdate(this)
 
-        // Always process queue immediately when started (e.g. from SmsReceiver)
-        executor.execute { processQueue() }
+        if (action == ACTION_SEND_TEST_FROM_NOTIFICATION) {
+            executor.execute { sendTestFromNotification() }
+        } else {
+            // Always process queue immediately when started (e.g. from SmsReceiver)
+            executor.execute { processQueue() }
+        }
 
         return START_STICKY
     }
@@ -90,6 +109,7 @@ class SmsForwarderService : Service() {
         cancelAlarm()
         releaseWakeLock()
         executor.shutdownNow()
+        ForwarderTileService.requestTileUpdate(this)
         super.onDestroy()
     }
 
@@ -186,12 +206,74 @@ class SmsForwarderService : Service() {
 
             prefs.edit().putString("pending", failedQueue.toString()).apply()
 
-            updateNotification(
-                if (failedQueue.length() > 0) "Active — ${failedQueue.length()} message(s) queued"
-                else "SMS Forwarder is active"
-            )
+            updateNotification(buildDefaultStatusText())
+            ForwarderTileService.requestTileUpdate(this)
         } catch (e: Exception) {
             Log.e(TAG, "processQueue error", e)
+        }
+    }
+
+    private fun sendTestFromNotification() {
+        try {
+            updateNotification("Sending test email…")
+            val prefs = getSharedPreferences("app_config", MODE_PRIVATE)
+            val apiKey = prefs.getString("brevo_api_key", null)
+            val toEmail = prefs.getString("to_email", null)
+            val fromEmail = prefs.getString("from_email", null)
+            val deviceName = prefs.getString("device_name", "My Phone") ?: "My Phone"
+
+            if (apiKey.isNullOrEmpty() || toEmail.isNullOrEmpty() || fromEmail.isNullOrEmpty()) {
+                updateNotification("Test failed — setup incomplete")
+                return
+            }
+
+            val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+            val success = BrevoClient.send(
+                apiKey = apiKey,
+                fromEmail = fromEmail,
+                fromName = deviceName,
+                toEmail = toEmail,
+                subject = "SMS Forwarder — Test Email",
+                body = "This is a test email triggered from the SMS Forwarder notification.\n\nDevice: $deviceName\nTime: $timestamp",
+            )
+            updateNotification(
+                if (success) "Test email sent · ${buildDefaultStatusText()}"
+                else "Test email failed — check Settings"
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "sendTestFromNotification error", e)
+            updateNotification("Test email failed — check Settings")
+        }
+    }
+
+    private fun buildDefaultStatusText(): String {
+        val pendingCount = try {
+            val queuePrefs = getSharedPreferences("sms_queue", MODE_PRIVATE)
+            JSONArray(queuePrefs.getString("pending", "[]") ?: "[]").length()
+        } catch (_: Exception) {
+            0
+        }
+
+        if (pendingCount > 0) {
+            return "Active · $pendingCount queued"
+        }
+
+        val lastSender = try {
+            val logPrefs = getSharedPreferences("delivery_log", MODE_PRIVATE)
+            val log = JSONArray(logPrefs.getString("log", "[]") ?: "[]")
+            if (log.length() > 0) {
+                val latest = log.getJSONObject(log.length() - 1)
+                latest.optString("sender", "").takeIf { it.isNotBlank() }
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+
+        return if (lastSender != null) {
+            val trimmed = if (lastSender.length > 18) lastSender.take(17) + "…" else lastSender
+            "Active · Last: $trimmed"
+        } else {
+            "Forwarding active"
         }
     }
 
@@ -249,12 +331,34 @@ class SmsForwarderService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val pauseIntent = Intent(this, SmsForwarderService::class.java).apply {
+            action = ACTION_PAUSE_FROM_NOTIFICATION
+        }
+        val pausePendingIntent = PendingIntent.getService(
+            this,
+            1,
+            pauseIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val testIntent = Intent(this, SmsForwarderService::class.java).apply {
+            action = ACTION_SEND_TEST_FROM_NOTIFICATION
+        }
+        val testPendingIntent = PendingIntent.getService(
+            this,
+            2,
+            testIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("SMS Forwarder")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_stat_sms_forwarder)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
+            .addAction(0, "Pause", pausePendingIntent)
+            .addAction(0, "Send Test", testPendingIntent)
             .build()
     }
 

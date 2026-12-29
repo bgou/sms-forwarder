@@ -2,6 +2,7 @@ import {create} from 'zustand';
 import type {
   AppConfig,
   DeliveryLogEntry,
+  ReadinessStatus,
   UpdateInfo,
 } from '../native/SmsForwarderModule';
 
@@ -20,6 +21,10 @@ interface AppState {
   // Config
   config: AppConfig | null;
   setConfig: (config: AppConfig) => void;
+
+  // Readiness
+  readiness: ReadinessStatus | null;
+  setReadiness: (readiness: ReadinessStatus) => void;
 
   // Delivery log
   deliveryLog: DeliveryLogEntry[];
@@ -76,6 +81,24 @@ export const useAppStore = create<AppState>(set => ({
         return state;
       }
       return {config};
+    }),
+
+  readiness: null,
+  setReadiness: (readiness: ReadinessStatus) =>
+    set(state => {
+      const prev = state.readiness;
+      if (
+        prev &&
+        prev.isConfigured === readiness.isConfigured &&
+        prev.hasSmsPermission === readiness.hasSmsPermission &&
+        prev.hasNotificationPermission === readiness.hasNotificationPermission &&
+        prev.batteryOptDisabled === readiness.batteryOptDisabled &&
+        prev.neverSleepingConfirmed === readiness.neverSleepingConfirmed &&
+        prev.isSamsungDevice === readiness.isSamsungDevice
+      ) {
+        return state;
+      }
+      return {readiness};
     }),
 
   deliveryLog: [],
