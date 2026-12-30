@@ -420,6 +420,7 @@ export function HomeScreen({navigation}: HomeScreenProps) {
               isRunning={isRunning}
               pendingCount={pendingCount}
               lastHeartbeat={lastHeartbeat}
+              heartbeatMode={config?.heartbeatMode}
               batteryLevel={batteryLevel}
               tileResult={tileResult}
               onRequestQuickTile={handleRequestQuickTile}

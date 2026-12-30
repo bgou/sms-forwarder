@@ -259,4 +259,87 @@ describe('SettingsScreen', () => {
 
     expect(SmsForwarder.requestAddQuickSettingsTile).toHaveBeenCalled();
   });
+
+  it('reveals webhook provider options and validates https URL before sending test heartbeat', async () => {
+    const {SmsForwarder} = require('../src/native/SmsForwarderModule');
+    const {getByTestId, queryByTestId, getByText} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
+
+    // Default mode is email — webhook input hidden
+    await waitFor(() => {
+      expect(queryByTestId('heartbeat-webhook-input')).toBeNull();
+    });
+
+    // Switch to Webhook mode
+    await act(async () => {
+      fireEvent.press(getByTestId('heartbeat-mode-webhook'));
+    });
+
+    await waitFor(() => {
+      expect(getByTestId('heartbeat-webhook-input')).toBeTruthy();
+      expect(getByTestId('webhook-type-healthchecks')).toBeTruthy();
+      expect(getByTestId('webhook-type-uptime_kuma')).toBeTruthy();
+      expect(getByTestId('webhook-type-generic')).toBeTruthy();
+      expect(getByTestId('heartbeat-alert-switch')).toBeTruthy();
+    });
+
+    // Switch to Uptime Kuma preset and check provider hint
+    await act(async () => {
+      fireEvent.press(getByTestId('webhook-type-uptime_kuma'));
+    });
+    expect(getByText(/Uptime Kuma/)).toBeTruthy();
+
+    // Invalid URL blocks test heartbeat
+    await act(async () => {
+      fireEvent.changeText(
+        getByTestId('heartbeat-webhook-input'),
+        'http://insecure.local/push',
+      );
+    });
+    await act(async () => {
+      fireEvent.press(getByTestId('test-heartbeat-button'));
+    });
+    expect(SmsForwarder.sendHeartbeat).not.toHaveBeenCalled();
+    expect(getByText('Invalid Webhook URL')).toBeTruthy();
+
+    // Valid HTTPS URL saves heartbeat settings and sends test ping
+    await act(async () => {
+      fireEvent.changeText(
+        getByTestId('heartbeat-webhook-input'),
+        'https://hc-ping.com/1234-5678',
+      );
+    });
+    await act(async () => {
+      fireEvent.press(getByTestId('test-heartbeat-button'));
+    });
+
+    expect(SmsForwarder.saveConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        heartbeatMode: 'webhook',
+        heartbeatWebhookType: 'uptime_kuma',
+        heartbeatWebhookUrl: 'https://hc-ping.com/1234-5678',
+      }),
+    );
+    expect(SmsForwarder.sendHeartbeat).toHaveBeenCalled();
+  });
+
+  it('cancels scheduled heartbeat when mode is set to Off and saved', async () => {
+    const {SmsForwarder} = require('../src/native/SmsForwarderModule');
+    const {getByTestId, queryByTestId} = renderScreen(
+      <SettingsScreen navigation={navigation} route={route} />,
+    );
+
+    await act(async () => {
+      fireEvent.press(getByTestId('heartbeat-mode-off'));
+    });
+
+    expect(queryByTestId('test-heartbeat-button')).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(getByTestId('save-heartbeat-button'));
+    });
+
+    expect(SmsForwarder.cancelHeartbeat).toHaveBeenCalled();
+  });
 });

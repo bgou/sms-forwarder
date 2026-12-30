@@ -141,6 +141,10 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
             if (config.hasKey("fromEmail")) editor.putString("from_email", config.getString("fromEmail"))
             if (config.hasKey("deviceName")) editor.putString("device_name", config.getString("deviceName"))
             if (config.hasKey("heartbeatIntervalHours")) editor.putInt("heartbeat_interval_hours", config.getInt("heartbeatIntervalHours"))
+            if (config.hasKey("heartbeatMode")) editor.putString("heartbeat_mode", config.getString("heartbeatMode"))
+            if (config.hasKey("heartbeatWebhookUrl")) editor.putString("heartbeat_webhook_url", config.getString("heartbeatWebhookUrl")?.trim())
+            if (config.hasKey("heartbeatWebhookType")) editor.putString("heartbeat_webhook_type", config.getString("heartbeatWebhookType"))
+            if (config.hasKey("heartbeatAlertOnIssues")) editor.putBoolean("heartbeat_alert_on_issues", config.getBoolean("heartbeatAlertOnIssues"))
 
             editor.apply()
             ForwarderTileService.requestTileUpdate(reactApplicationContext)
@@ -160,6 +164,10 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
                 putString("fromEmail", prefs.getString("from_email", ""))
                 putString("deviceName", prefs.getString("device_name", "My Phone"))
                 putInt("heartbeatIntervalHours", prefs.getInt("heartbeat_interval_hours", 6))
+                putString("heartbeatMode", prefs.getString("heartbeat_mode", HeartbeatDispatcher.MODE_EMAIL))
+                putString("heartbeatWebhookUrl", prefs.getString("heartbeat_webhook_url", ""))
+                putString("heartbeatWebhookType", prefs.getString("heartbeat_webhook_type", HeartbeatDispatcher.WEBHOOK_HEALTHCHECKS))
+                putBoolean("heartbeatAlertOnIssues", prefs.getBoolean("heartbeat_alert_on_issues", true))
                 putBoolean("forwardingEnabled", prefs.getBoolean("forwarding_enabled", false))
             }
             promise.resolve(map)
@@ -264,49 +272,11 @@ class SmsForwarderModule(reactContext: ReactApplicationContext) :
     fun sendHeartbeat(promise: Promise) {
         executor.execute {
             try {
-                val prefs = reactApplicationContext.getSharedPreferences("app_config", Context.MODE_PRIVATE)
-                val apiKey = prefs.getString("brevo_api_key", null)
-                val toEmail = prefs.getString("to_email", null)
-                val fromEmail = prefs.getString("from_email", null)
-                val deviceName = prefs.getString("device_name", "My Phone") ?: "My Phone"
-
-                if (apiKey.isNullOrEmpty() || toEmail.isNullOrEmpty() || fromEmail.isNullOrEmpty()) {
-                    promise.reject("CONFIG_ERROR", "Email configuration is incomplete")
-                    return@execute
-                }
-
-                val batteryManager = reactApplicationContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-                val batteryLevel = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-
-                val queuePrefs = reactApplicationContext.getSharedPreferences("sms_queue", Context.MODE_PRIVATE)
-                val pendingCount = JSONArray(queuePrefs.getString("pending", "[]") ?: "[]").length()
-
-                val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
-
-                val body = """
-                    |SMS Forwarder — Heartbeat
-                    |
-                    |Device: $deviceName
-                    |Time: $timestamp
-                    |Battery: $batteryLevel%
-                    |Pending messages: $pendingCount
-                    |Status: Active
-                """.trimMargin()
-
-                val success = BrevoClient.send(
-                    apiKey = apiKey,
-                    fromEmail = fromEmail,
-                    fromName = deviceName,
-                    toEmail = toEmail,
-                    subject = "Heartbeat — $deviceName ($timestamp)",
-                    body = body,
-                )
-
-                if (success) {
-                    prefs.edit().putString("last_heartbeat", timestamp).apply()
+                val result = HeartbeatDispatcher.send(reactApplicationContext)
+                if (result.success) {
                     promise.resolve(true)
                 } else {
-                    promise.reject("SEND_ERROR", "Failed to send heartbeat")
+                    promise.reject("SEND_ERROR", result.message)
                 }
             } catch (e: Exception) {
                 promise.reject("SEND_ERROR", e.message)

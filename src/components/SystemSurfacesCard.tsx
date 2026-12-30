@@ -1,13 +1,17 @@
 import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {Card, Icon, Text, useTheme} from 'react-native-paper';
-import type {QuickTileRequestResult} from '../native/SmsForwarderModule';
+import type {
+  HeartbeatMode,
+  QuickTileRequestResult,
+} from '../native/SmsForwarderModule';
 import {timeAgo} from '../utils/formatters';
 
 interface SystemSurfacesCardProps {
   isRunning: boolean;
   pendingCount: number;
   lastHeartbeat: string | null;
+  heartbeatMode?: HeartbeatMode;
   batteryLevel: number;
   tileResult: QuickTileRequestResult | null;
   onRequestQuickTile: () => void;
@@ -17,6 +21,7 @@ export function SystemSurfacesCard({
   isRunning,
   pendingCount,
   lastHeartbeat,
+  heartbeatMode = 'email',
   batteryLevel,
   tileResult,
   onRequestQuickTile,
@@ -34,7 +39,18 @@ export function SystemSurfacesCard({
       ? 'Tap to try again'
       : 'Pin to Quick Panel';
 
-  const heartbeatText = lastHeartbeat ? timeAgo(lastHeartbeat) : 'Never';
+  const isHeartbeatOff = heartbeatMode === 'off';
+  const heartbeatText = isHeartbeatOff
+    ? 'Off'
+    : lastHeartbeat
+      ? timeAgo(lastHeartbeat)
+      : 'Never';
+  const heartbeatModeLabel =
+    heartbeatMode === 'webhook'
+      ? 'Webhook'
+      : heartbeatMode === 'both'
+        ? 'Dual'
+        : 'Heartbeat';
 
   return (
     <View style={styles.section} testID="system-surfaces-section">
@@ -106,7 +122,7 @@ export function SystemSurfacesCard({
           mode="contained"
           accessible
           accessibilityRole="text"
-          accessibilityLabel={`Heartbeat ${heartbeatText}, Battery ${batteryLevel} percent`}
+          accessibilityLabel={`${heartbeatModeLabel} ${heartbeatText}, Battery ${batteryLevel} percent`}
           style={[
             styles.metricCard,
             {backgroundColor: theme.colors.surfaceVariant},
@@ -119,9 +135,13 @@ export function SystemSurfacesCard({
                 {backgroundColor: theme.colors.surface},
               ]}>
               <Icon
-                source="heart-pulse"
+                source={isHeartbeatOff ? 'heart-off-outline' : 'heart-pulse'}
                 size={18}
-                color={theme.colors.primary}
+                color={
+                  isHeartbeatOff
+                    ? theme.colors.onSurfaceVariant
+                    : theme.colors.primary
+                }
               />
             </View>
             <View style={styles.tileText}>
@@ -135,7 +155,7 @@ export function SystemSurfacesCard({
                 variant="bodySmall"
                 numberOfLines={1}
                 style={{color: theme.colors.onSurfaceVariant}}>
-                Heartbeat · {batteryLevel}%
+                {heartbeatModeLabel} · {batteryLevel}%
               </Text>
             </View>
           </Card.Content>

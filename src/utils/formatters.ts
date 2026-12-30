@@ -82,3 +82,16 @@ export function isValidEmail(email: string): boolean {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(email);
 }
+
+export function isValidHttpsUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed.toLowerCase().startsWith('https://')) {
+    return false;
+  }
+  const rest = trimmed.slice('https://'.length);
+  if (!rest || /\s/.test(rest)) {
+    return false;
+  }
+  const host = rest.split('/')[0]?.split('?')[0] ?? '';
+  return host.length > 0 && host.includes('.');
+}

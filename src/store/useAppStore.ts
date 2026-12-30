@@ -76,6 +76,10 @@ export const useAppStore = create<AppState>(set => ({
         prev.fromEmail === config.fromEmail &&
         prev.deviceName === config.deviceName &&
         prev.heartbeatIntervalHours === config.heartbeatIntervalHours &&
+        prev.heartbeatMode === config.heartbeatMode &&
+        prev.heartbeatWebhookUrl === config.heartbeatWebhookUrl &&
+        prev.heartbeatWebhookType === config.heartbeatWebhookType &&
+        prev.heartbeatAlertOnIssues === config.heartbeatAlertOnIssues &&
         prev.forwardingEnabled === config.forwardingEnabled
       ) {
         return state;

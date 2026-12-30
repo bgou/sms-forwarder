@@ -13,6 +13,13 @@ object HeartbeatScheduler {
 
     fun schedule(context: Context) {
         val prefs = context.getSharedPreferences("app_config", Context.MODE_PRIVATE)
+        val mode = prefs.getString("heartbeat_mode", HeartbeatDispatcher.MODE_EMAIL)
+            ?: HeartbeatDispatcher.MODE_EMAIL
+        if (mode == HeartbeatDispatcher.MODE_OFF) {
+            cancel(context)
+            return
+        }
+
         val intervalHours = prefs.getInt("heartbeat_interval_hours", 6).coerceAtLeast(1).toLong()
 
         val constraints = Constraints.Builder()

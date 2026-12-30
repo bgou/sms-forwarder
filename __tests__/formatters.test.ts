@@ -2,6 +2,7 @@ import {
   timeAgo,
   truncate,
   isValidEmail,
+  isValidHttpsUrl,
   getDateGroupLabel,
   countSentToday,
 } from '../src/utils/formatters';
@@ -87,5 +88,23 @@ describe('getDateGroupLabel and countSentToday', () => {
         now,
       ),
     ).toBe(2);
+  });
+});
+
+describe('isValidHttpsUrl', () => {
+  it('accepts valid HTTPS webhook URLs', () => {
+    expect(isValidHttpsUrl('https://hc-ping.com/1234-5678')).toBe(true);
+    expect(
+      isValidHttpsUrl(
+        'https://kuma.example.com/api/push/abc123?status=up&msg=OK',
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects empty, HTTP, or malformed URLs', () => {
+    expect(isValidHttpsUrl('')).toBe(false);
+    expect(isValidHttpsUrl('http://hc-ping.com/1234')).toBe(false);
+    expect(isValidHttpsUrl('https://localhost/ping')).toBe(false);
+    expect(isValidHttpsUrl('https://example.com/with space')).toBe(false);
   });
 });

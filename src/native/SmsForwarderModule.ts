@@ -8,12 +8,19 @@ export interface SmsMessage {
   timestamp: string;
 }
 
+export type HeartbeatMode = 'off' | 'email' | 'webhook' | 'both';
+export type HeartbeatWebhookType = 'healthchecks' | 'uptime_kuma' | 'generic';
+
 export interface AppConfig {
   brevoApiKey: string;
   toEmail: string;
   fromEmail: string;
   deviceName: string;
   heartbeatIntervalHours: number;
+  heartbeatMode?: HeartbeatMode;
+  heartbeatWebhookUrl?: string;
+  heartbeatWebhookType?: HeartbeatWebhookType;
+  heartbeatAlertOnIssues?: boolean;
   forwardingEnabled: boolean;
 }
 

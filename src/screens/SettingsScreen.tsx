@@ -15,6 +15,7 @@ import {
   HelperText,
   Icon,
   SegmentedButtons,
+  Switch,
   Text,
   TextInput,
   useTheme,
@@ -24,9 +25,11 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {
   SmsForwarder,
   type AppVersionInfo,
+  type HeartbeatMode,
+  type HeartbeatWebhookType,
 } from '../native/SmsForwarderModule';
 import {useAppStore} from '../store/useAppStore';
-import {isValidEmail} from '../utils/formatters';
+import {isValidEmail, isValidHttpsUrl} from '../utils/formatters';
 import {useConfirmSheet} from '../hooks/useConfirmSheet';
 import {UpdateBanner} from '../components/UpdateBanner';
 import type {RootStackParamList} from '../navigation/AppNavigator';
@@ -35,12 +38,37 @@ type SettingsScreenProps = NativeStackScreenProps<RootStackParamList, 'Settings'
 
 const HEARTBEAT_OPTIONS = ['1', '6', '12', '24'];
 
+const WEBHOOK_PROVIDER_META: Record<
+  HeartbeatWebhookType,
+  {placeholder: string; hint: string; alertHint: string}
+> = {
+  healthchecks: {
+    placeholder: 'https://hc-ping.com/your-uuid',
+    hint: 'Create a free check at healthchecks.io and paste its ping URL. Silent when healthy; alerts only if a ping is missed.',
+    alertHint: 'Appends /fail when battery ≤ 15% or SMS are queued.',
+  },
+  uptime_kuma: {
+    placeholder: 'https://kuma.example.com/api/push/your-token',
+    hint: 'Create a Push monitor in Uptime Kuma and paste its Push URL. Sends GET with status and battery/queue summary.',
+    alertHint: 'Sends status=down when battery ≤ 15% or SMS are queued.',
+  },
+  generic: {
+    placeholder: 'https://your-endpoint.example.com/heartbeat',
+    hint: 'Works with Home Assistant, Better Stack, Cloudflare Workers, or any HTTPS endpoint (POST JSON payload).',
+    alertHint: 'Sets JSON status to "warning" when battery ≤ 15% or SMS are queued.',
+  },
+};
+
 interface SavedConfigSnapshot {
   brevoApiKey: string;
   toEmail: string;
   fromEmail: string;
   deviceName: string;
   heartbeatIntervalHours: number;
+  heartbeatMode: HeartbeatMode;
+  heartbeatWebhookUrl: string;
+  heartbeatWebhookType: HeartbeatWebhookType;
+  heartbeatAlertOnIssues: boolean;
 }
 
 interface SavedFilterSnapshot {
@@ -67,9 +95,16 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
   const [fromEmail, setFromEmail] = useState('');
   const [deviceName, setDeviceName] = useState('');
   const [heartbeatInterval, setHeartbeatInterval] = useState(6);
+  const [heartbeatMode, setHeartbeatMode] = useState<HeartbeatMode>('email');
+  const [heartbeatWebhookType, setHeartbeatWebhookType] =
+    useState<HeartbeatWebhookType>('healthchecks');
+  const [heartbeatWebhookUrl, setHeartbeatWebhookUrl] = useState('');
+  const [heartbeatAlertOnIssues, setHeartbeatAlertOnIssues] = useState(true);
   const [appVersion, setAppVersion] = useState<AppVersionInfo | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isHeartbeatSaving, setIsHeartbeatSaving] = useState(false);
+  const [isTestingHeartbeat, setIsTestingHeartbeat] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [batteryOptDisabled, setBatteryOptDisabled] = useState(false);
   const [filterMode, setFilterMode] = useState<'all' | 'whitelist' | 'blacklist'>('all');
@@ -92,17 +127,31 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
   useEffect(() => {
     if (config && !hasHydratedConfigRef.current) {
       hasHydratedConfigRef.current = true;
+      const mode: HeartbeatMode = config.heartbeatMode ?? 'email';
+      const webhookUrl = config.heartbeatWebhookUrl ?? '';
+      const webhookType: HeartbeatWebhookType =
+        config.heartbeatWebhookType ?? 'healthchecks';
+      const alertOnIssues = config.heartbeatAlertOnIssues ?? true;
+
       setBrevoApiKey(config.brevoApiKey);
       setToEmail(config.toEmail);
       setFromEmail(config.fromEmail);
       setDeviceName(config.deviceName);
       setHeartbeatInterval(config.heartbeatIntervalHours);
+      setHeartbeatMode(mode);
+      setHeartbeatWebhookUrl(webhookUrl);
+      setHeartbeatWebhookType(webhookType);
+      setHeartbeatAlertOnIssues(alertOnIssues);
       setSavedConfig({
         brevoApiKey: config.brevoApiKey,
         toEmail: config.toEmail,
         fromEmail: config.fromEmail,
         deviceName: config.deviceName,
         heartbeatIntervalHours: config.heartbeatIntervalHours,
+        heartbeatMode: mode,
+        heartbeatWebhookUrl: webhookUrl,
+        heartbeatWebhookType: webhookType,
+        heartbeatAlertOnIssues: alertOnIssues,
       });
     }
   }, [config]);
@@ -129,7 +178,11 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
         toEmail !== savedConfig.toEmail ||
         fromEmail !== savedConfig.fromEmail ||
         deviceName !== savedConfig.deviceName ||
-        heartbeatInterval !== savedConfig.heartbeatIntervalHours
+        heartbeatInterval !== savedConfig.heartbeatIntervalHours ||
+        heartbeatMode !== savedConfig.heartbeatMode ||
+        heartbeatWebhookUrl !== savedConfig.heartbeatWebhookUrl ||
+        heartbeatWebhookType !== savedConfig.heartbeatWebhookType ||
+        heartbeatAlertOnIssues !== savedConfig.heartbeatAlertOnIssues
       : false;
     const filtersDirty =
       filterMode !== savedFilters.mode ||
@@ -142,6 +195,10 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
     fromEmail,
     deviceName,
     heartbeatInterval,
+    heartbeatMode,
+    heartbeatWebhookUrl,
+    heartbeatWebhookType,
+    heartbeatAlertOnIssues,
     savedFilters,
     filterMode,
     filterListText,
@@ -185,6 +242,17 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
     });
   }, [hasUnsavedChanges, navigation, showConfirm]);
 
+  const syncHeartbeatSchedule = useCallback(async (mode: HeartbeatMode) => {
+    if (mode === 'off') {
+      await SmsForwarder.cancelHeartbeat();
+      return;
+    }
+    const running = await SmsForwarder.isServiceRunning();
+    if (running) {
+      await SmsForwarder.scheduleHeartbeat();
+    }
+  }, []);
+
   const handleSave = useCallback(async () => {
     if (!isValidEmail(toEmail)) {
       showError('Invalid Email', 'Please enter a valid destination email.');
@@ -198,6 +266,16 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
       showError('Missing API Key', 'Please enter your Brevo API key.');
       return;
     }
+    if (
+      (heartbeatMode === 'webhook' || heartbeatMode === 'both') &&
+      !isValidHttpsUrl(heartbeatWebhookUrl)
+    ) {
+      showError(
+        'Invalid Webhook URL',
+        'Please enter a valid https:// heartbeat webhook URL.',
+      );
+      return;
+    }
 
     RNHapticFeedback.trigger('impactLight');
     setIsSaving(true);
@@ -208,25 +286,42 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
         fromEmail,
         deviceName: deviceName || 'My Phone',
         heartbeatIntervalHours: heartbeatInterval,
+        heartbeatMode,
+        heartbeatWebhookUrl: heartbeatWebhookUrl.trim(),
+        heartbeatWebhookType,
+        heartbeatAlertOnIssues,
       };
       await SmsForwarder.saveConfig(newConfig);
-      const running = await SmsForwarder.isServiceRunning();
-      if (running) {
-        await SmsForwarder.scheduleHeartbeat();
-      }
+      await syncHeartbeatSchedule(heartbeatMode);
       const updated = await SmsForwarder.getConfig();
+      const updatedMode: HeartbeatMode = updated.heartbeatMode ?? heartbeatMode;
+      const updatedWebhookUrl =
+        updated.heartbeatWebhookUrl ?? heartbeatWebhookUrl.trim();
+      const updatedWebhookType: HeartbeatWebhookType =
+        updated.heartbeatWebhookType ?? heartbeatWebhookType;
+      const updatedAlertOnIssues =
+        updated.heartbeatAlertOnIssues ?? heartbeatAlertOnIssues;
+
       setConfig(updated);
       setBrevoApiKey(updated.brevoApiKey);
       setToEmail(updated.toEmail);
       setFromEmail(updated.fromEmail);
       setDeviceName(updated.deviceName);
       setHeartbeatInterval(updated.heartbeatIntervalHours);
+      setHeartbeatMode(updatedMode);
+      setHeartbeatWebhookUrl(updatedWebhookUrl);
+      setHeartbeatWebhookType(updatedWebhookType);
+      setHeartbeatAlertOnIssues(updatedAlertOnIssues);
       setSavedConfig({
         brevoApiKey: updated.brevoApiKey,
         toEmail: updated.toEmail,
         fromEmail: updated.fromEmail,
         deviceName: updated.deviceName,
         heartbeatIntervalHours: updated.heartbeatIntervalHours,
+        heartbeatMode: updatedMode,
+        heartbeatWebhookUrl: updatedWebhookUrl,
+        heartbeatWebhookType: updatedWebhookType,
+        heartbeatAlertOnIssues: updatedAlertOnIssues,
       });
       showSuccess('Saved', 'Configuration saved successfully.');
     } catch (_e) {
@@ -240,10 +335,113 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
     fromEmail,
     deviceName,
     heartbeatInterval,
+    heartbeatMode,
+    heartbeatWebhookUrl,
+    heartbeatWebhookType,
+    heartbeatAlertOnIssues,
+    syncHeartbeatSchedule,
     setConfig,
     showSuccess,
     showError,
   ]);
+
+  const persistHeartbeatOnly = useCallback(async () => {
+    const trimmedUrl = heartbeatWebhookUrl.trim();
+    if (
+      (heartbeatMode === 'webhook' || heartbeatMode === 'both') &&
+      !isValidHttpsUrl(trimmedUrl)
+    ) {
+      showError(
+        'Invalid Webhook URL',
+        'Please enter a valid https:// heartbeat webhook URL.',
+      );
+      return false;
+    }
+
+    await SmsForwarder.saveConfig({
+      heartbeatIntervalHours: heartbeatInterval,
+      heartbeatMode,
+      heartbeatWebhookUrl: trimmedUrl,
+      heartbeatWebhookType,
+      heartbeatAlertOnIssues,
+    });
+    await syncHeartbeatSchedule(heartbeatMode);
+    const updated = await SmsForwarder.getConfig();
+    setConfig(updated);
+    setHeartbeatWebhookUrl(trimmedUrl);
+    setSavedConfig(prev => ({
+      brevoApiKey: prev?.brevoApiKey ?? updated.brevoApiKey,
+      toEmail: prev?.toEmail ?? updated.toEmail,
+      fromEmail: prev?.fromEmail ?? updated.fromEmail,
+      deviceName: prev?.deviceName ?? updated.deviceName,
+      heartbeatIntervalHours: heartbeatInterval,
+      heartbeatMode,
+      heartbeatWebhookUrl: trimmedUrl,
+      heartbeatWebhookType,
+      heartbeatAlertOnIssues,
+    }));
+    return true;
+  }, [
+    heartbeatInterval,
+    heartbeatMode,
+    heartbeatWebhookUrl,
+    heartbeatWebhookType,
+    heartbeatAlertOnIssues,
+    syncHeartbeatSchedule,
+    setConfig,
+    showError,
+  ]);
+
+  const handleSaveHeartbeat = useCallback(async () => {
+    RNHapticFeedback.trigger('impactLight');
+    setIsHeartbeatSaving(true);
+    try {
+      const saved = await persistHeartbeatOnly();
+      if (saved) {
+        showSuccess('Saved', 'Heartbeat monitoring settings saved.');
+      }
+    } catch (_e) {
+      showError('Error', 'Failed to save heartbeat settings.');
+    } finally {
+      setIsHeartbeatSaving(false);
+    }
+  }, [persistHeartbeatOnly, showError, showSuccess]);
+
+  const handleTestHeartbeat = useCallback(async () => {
+    if (heartbeatMode === 'off') {
+      showError(
+        'Heartbeat Off',
+        'Choose Webhook, Email, or Both to test heartbeat monitoring.',
+      );
+      return;
+    }
+    RNHapticFeedback.trigger('impactLight');
+    setIsTestingHeartbeat(true);
+    try {
+      const saved = await persistHeartbeatOnly();
+      if (!saved) {
+        return;
+      }
+      await SmsForwarder.sendHeartbeat();
+      const targetLabel =
+        heartbeatMode === 'webhook'
+          ? 'webhook endpoint'
+          : heartbeatMode === 'both'
+            ? 'webhook and email'
+            : 'inbox';
+      showSuccess(
+        'Heartbeat Sent',
+        `Test heartbeat delivered — check your ${targetLabel}.`,
+      );
+    } catch (e: any) {
+      showError(
+        'Heartbeat Failed',
+        e?.message || 'Could not deliver test heartbeat.',
+      );
+    } finally {
+      setIsTestingHeartbeat(false);
+    }
+  }, [heartbeatMode, persistHeartbeatOnly, showError, showSuccess]);
 
   const handleSaveFilters = useCallback(async () => {
     setIsFilterSaving(true);
@@ -454,25 +652,6 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
                   testID="device-name-input"
                 />
 
-                <Text
-                  variant="labelMedium"
-                  style={[
-                    styles.innerLabel,
-                    {color: theme.colors.onSurfaceVariant},
-                  ]}>
-                  Heartbeat Interval
-                </Text>
-                <SegmentedButtons
-                  value={String(heartbeatInterval)}
-                  onValueChange={v => setHeartbeatInterval(Number(v))}
-                  buttons={HEARTBEAT_OPTIONS.map(h => ({
-                    value: h,
-                    label: `${h}h`,
-                    testID: `heartbeat-${h}h`,
-                  }))}
-                  style={styles.segmented}
-                />
-
                 <Button
                   mode="contained"
                   onPress={handleSave}
@@ -483,6 +662,201 @@ export function SettingsScreen({navigation}: SettingsScreenProps) {
                   testID="save-button">
                   Save Configuration
                 </Button>
+              </Card.Content>
+            </Card>
+
+            {/* Heartbeat Monitoring Card */}
+            <Text
+              variant="labelLarge"
+              style={[
+                styles.sectionLabel,
+                {color: theme.colors.onSurfaceVariant},
+              ]}>
+              HEARTBEAT MONITORING
+            </Text>
+            <Card
+              mode="contained"
+              style={[
+                styles.sectionCard,
+                {backgroundColor: theme.colors.surface},
+              ]}>
+              <Card.Content style={styles.sectionCardContent}>
+                <Text
+                  variant="labelMedium"
+                  style={[
+                    styles.innerLabel,
+                    {color: theme.colors.onSurfaceVariant},
+                  ]}>
+                  Delivery Method
+                </Text>
+                <SegmentedButtons
+                  value={heartbeatMode}
+                  onValueChange={v => setHeartbeatMode(v as HeartbeatMode)}
+                  buttons={[
+                    {value: 'off', label: 'Off', testID: 'heartbeat-mode-off'},
+                    {value: 'email', label: 'Email', testID: 'heartbeat-mode-email'},
+                    {
+                      value: 'webhook',
+                      label: 'Webhook',
+                      testID: 'heartbeat-mode-webhook',
+                    },
+                    {value: 'both', label: 'Both', testID: 'heartbeat-mode-both'},
+                  ]}
+                  style={styles.segmented}
+                />
+
+                {heartbeatMode === 'off' && (
+                  <HelperText
+                    type="info"
+                    visible
+                    style={[
+                      styles.hint,
+                      {color: theme.colors.onSurfaceVariant},
+                    ]}>
+                    Periodic heartbeat pings are disabled. Switch to Webhook for
+                    silent dead-man&apos;s-switch monitoring without inbox noise.
+                  </HelperText>
+                )}
+
+                {heartbeatMode !== 'off' && (
+                  <>
+                    <Text
+                      variant="labelMedium"
+                      style={[
+                        styles.innerLabel,
+                        {color: theme.colors.onSurfaceVariant},
+                      ]}>
+                      Interval
+                    </Text>
+                    <SegmentedButtons
+                      value={String(heartbeatInterval)}
+                      onValueChange={v => setHeartbeatInterval(Number(v))}
+                      buttons={HEARTBEAT_OPTIONS.map(h => ({
+                        value: h,
+                        label: `${h}h`,
+                        testID: `heartbeat-${h}h`,
+                      }))}
+                      style={styles.segmented}
+                    />
+                  </>
+                )}
+
+                {(heartbeatMode === 'webhook' || heartbeatMode === 'both') && (
+                  <>
+                    <Text
+                      variant="labelMedium"
+                      style={[
+                        styles.innerLabel,
+                        {color: theme.colors.onSurfaceVariant},
+                      ]}>
+                      Webhook Provider
+                    </Text>
+                    <SegmentedButtons
+                      value={heartbeatWebhookType}
+                      onValueChange={v =>
+                        setHeartbeatWebhookType(v as HeartbeatWebhookType)
+                      }
+                      buttons={[
+                        {
+                          value: 'healthchecks',
+                          label: 'Healthchecks',
+                          testID: 'webhook-type-healthchecks',
+                        },
+                        {
+                          value: 'uptime_kuma',
+                          label: 'Kuma',
+                          testID: 'webhook-type-uptime_kuma',
+                        },
+                        {
+                          value: 'generic',
+                          label: 'JSON',
+                          testID: 'webhook-type-generic',
+                        },
+                      ]}
+                      style={styles.segmented}
+                    />
+
+                    <TextInput
+                      mode="outlined"
+                      label="Heartbeat Webhook URL"
+                      value={heartbeatWebhookUrl}
+                      onChangeText={setHeartbeatWebhookUrl}
+                      placeholder={
+                        WEBHOOK_PROVIDER_META[heartbeatWebhookType].placeholder
+                      }
+                      keyboardType="url"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      returnKeyType="done"
+                      style={styles.input}
+                      testID="heartbeat-webhook-input"
+                    />
+
+                    <HelperText
+                      type="info"
+                      visible
+                      style={[
+                        styles.hint,
+                        {color: theme.colors.onSurfaceVariant},
+                      ]}
+                      testID="webhook-provider-hint">
+                      {WEBHOOK_PROVIDER_META[heartbeatWebhookType].hint}
+                    </HelperText>
+
+                    <View
+                      style={[
+                        styles.switchRow,
+                        {backgroundColor: theme.colors.surfaceVariant},
+                      ]}>
+                      <View style={styles.switchText}>
+                        <Text
+                          variant="bodyMedium"
+                          style={[
+                            styles.switchTitle,
+                            {color: theme.colors.onSurface},
+                          ]}>
+                          Alert on low battery or queued SMS
+                        </Text>
+                        <Text
+                          variant="bodySmall"
+                          style={{color: theme.colors.onSurfaceVariant}}>
+                          {WEBHOOK_PROVIDER_META[heartbeatWebhookType].alertHint}
+                        </Text>
+                      </View>
+                      <Switch
+                        value={heartbeatAlertOnIssues}
+                        onValueChange={setHeartbeatAlertOnIssues}
+                        accessibilityLabel="Alert on low battery or queued SMS"
+                        testID="heartbeat-alert-switch"
+                      />
+                    </View>
+                  </>
+                )}
+
+                <Button
+                  mode="contained"
+                  onPress={handleSaveHeartbeat}
+                  loading={isHeartbeatSaving}
+                  disabled={isHeartbeatSaving}
+                  style={styles.action}
+                  contentStyle={styles.actionContent}
+                  testID="save-heartbeat-button">
+                  Save Heartbeat
+                </Button>
+
+                {heartbeatMode !== 'off' && (
+                  <Button
+                    mode="contained-tonal"
+                    icon="heart-pulse"
+                    onPress={handleTestHeartbeat}
+                    loading={isTestingHeartbeat}
+                    disabled={isTestingHeartbeat}
+                    style={styles.action}
+                    contentStyle={styles.actionContent}
+                    testID="test-heartbeat-button">
+                    Send Test Heartbeat
+                  </Button>
+                )}
               </Card.Content>
             </Card>
 
@@ -767,6 +1141,23 @@ const styles = StyleSheet.create({
   },
   hint: {
     paddingHorizontal: 2,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 56,
+  },
+  switchText: {
+    flex: 1,
+    gap: 2,
+  },
+  switchTitle: {
+    fontWeight: '600',
   },
   versionText: {
     paddingHorizontal: 2,
